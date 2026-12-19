@@ -1,0 +1,4 @@
+# Inserts the tab workspace row; package.json also ships the Client UI.
+- insert:
+    - id: dsh-tab-workspace
+      name: 'dsh-tab-workspace'

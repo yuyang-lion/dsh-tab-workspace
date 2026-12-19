@@ -1,1 +1,119 @@
-# dsh-tab-workspace
+# DSH Tab Workspace
+
+[![CI](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Browser-style tabs for DeepSeek Harness (DSH) global panels.**
+
+![DSH tab strip](assets/tab-bar.png)
+
+DSH normally swaps one global panel into the main content area at a time. Tab Workspace adds a compact tab strip above that area: click several left-sidebar menus and each becomes a tab you can return to, close, or add from a `+` picker.
+
+[中文说明](README.zh.md)
+
+## Status
+
+- **v0.1.0 — public preview** (December 2026).
+- Verified on DSH Desktop **0.3.0-rc.4** on macOS. Windows, Linux and plain Web were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
+- The public package name is `dsh-tab-workspace`. If the npm listing is not live yet, install from GitHub source as shown below.
+- Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Features
+
+- **Open from the sidebar** — clicking a global left-sidebar menu opens it as a tab if needed and activates it. Re-clicking an open menu just activates its existing tab.
+- **Switch, close, stay oriented** — click any tab to switch. `×` closes it. Closing the active tab moves to its right neighbour, then its left, then the pinned Chat tab.
+- **Pinned Chat tab** — the first tab is always Chat and follows the currently selected session.
+- **+ new-tab picker** — opens a menu of the available left-sidebar panels with their original icons and an “Open” marker for already open panels. Choose one to add or focus it.
+- **Local persistence** — open tabs and the last active tab are stored locally and restored after a DSH restart when those panels are still registered.
+- **Keyboard support** — on a focused tab: ArrowLeft / ArrowRight, Home, End; Delete / Backspace closes a closable tab. The `+` menu supports Up/Down/Home/End and Escape.
+- **Fits the frame** — follows the DSH theme, re-aligns on window resize and sidebar/right-bar changes, handles macOS window controls, and respects reduced motion.
+- **No network, no telemetry.**
+
+## Install
+
+### From the DSH UI
+
+1. Open **Plugins → Add plugin**.
+2. Enter `dsh-tab-workspace` and install it, then choose **Enable now**.
+
+Alternatively, when installing from source:
+
+```sh
+dsh plugin --profile <profile> add github:yuyang-lion/dsh-tab-workspace
+```
+
+Use the profile that DSH actually launched (for DSH Desktop it is usually `desktop`). Restart DSH or recompose the profile if the host does not hot-reload the new bundle.
+
+### From a local checkout
+
+```sh
+npm ci
+npm run build
+# Then add this directory as a local bundle in a DSH profile, e.g. through the
+# plugin manager's local install action or `dsh plugin --profile <profile> add <dir>`.
+```
+
+After installation, the tab strip appears above the main content area. No extra sidebar entry is added.
+
+## Usage
+
+- Click **GitHub**, **WeKnora**, **Plugins**, or any other global left-sidebar menu: its tab appears in the strip.
+- Use the strip to switch between panels. Middle-click a closable tab (or press Delete while its tab button is focused) to close it.
+- Use **+** to choose another panel from the picker. Pickers show a check-style state for panels that already have a tab; choosing one simply switches to it.
+- Open tabs and the last active tab survive a DSH restart. Tabs whose panel is no longer registered are removed after startup.
+
+## How it works
+
+- One client-side UI plugin contributes a single `shell.overlay` entry. It observes `ctx.layout.panelInfo` and calls DSH's own `ctx.layout.selectPanel()` when a tab is clicked — it never replaces DSH's layout or other plugins' main panels.
+- The strip reserves its 36 px height at the top of the main content column. Layout discovery is defensive and retries until DSH's frame is ready.
+- Tab titles and icons come from `sidebar.panellist` registrations; a registered main panel without a sidebar row falls back to its id and a generic icon.
+- State lives in `localStorage` under `dsh.tabworkspace.v1` and contains only panel ids, order, and the active id.
+- Build: [scripts/build.mjs](scripts/build.mjs) bundles [src/](src/) with esbuild into the DSH module-table artifact [client.js](client.js). React stays external and comes from DSH's module table.
+- More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Compatibility
+
+| Surface | Status |
+|---|---|
+| DSH Desktop 0.3.0-rc.4, macOS | Verified: sidebar menu → tab, switch, close, + picker, restart persistence |
+| DSH Web, Windows Desktop, Linux Desktop | Not tested yet |
+| Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
+
+The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`). A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
+
+## Data and privacy
+
+- No network requests, analytics, or telemetry.
+- No access to conversation content, credentials, or files is added by this plugin.
+- Local state: `dsh.tabworkspace.v1` in the DSH Web origin's `localStorage` (tab ids, order, active id). Clear it to reset the tab strip.
+- Icons are rendered from already-installed DSH plugins; each icon is guarded by an error boundary.
+- Report security issues privately — see [SECURITY.md](SECURITY.md).
+
+## Known limitations
+
+- **One tab per global panel.** DSH's keyed `main` slot is single-instance; two tabs for the same panel are not supported in 0.1.0.
+- **Chat is one pinned tab** following the current session. This is not a per-session tab manager.
+- DSH's native main-panel mount is still used for switching. Whether a panel keeps its internal state while hidden depends on that panel; some built-in pages may remount. Plugins that use their own persistent guest layer keep working as before.
+- Tabs cannot be reordered by drag and there is no tab context menu (Close others / Close to the right) in 0.1.0.
+- Multiple DSH windows using the same profile read the same persisted tab list; changes are not live-synchronised between windows (last write wins).
+- The `+` picker lists sidebar-registered global panels only.
+
+## Development
+
+Requires Node.js 20 or newer.
+
+```sh
+npm ci
+npm run build     # bundle src/ → client.js (committed artifact)
+npm test          # node:test unit + bundle smoke tests
+npm run check     # package/repository readiness checks
+npm run verify    # build + test + check
+```
+
+Edit files in [src/](src/); [client.js](client.js) is generated by the build — do not hand-edit it.
+
+## Contributing, security and license
+
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
+- [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Verification checklist](docs/VERIFICATION.md) · [Publishing runbook](docs/PUBLISHING.md)
+- MIT © yuyang-lion

@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in the tab strip does not work as described.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please include a screenshot or short recording of the tab strip if possible. Do not include private conversation content, credentials or tokens.
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH version
+      placeholder: "e.g. 0.3.0-rc.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: DSH surface
+      options:
+        - DSH Desktop — macOS
+        - DSH Desktop — Windows
+        - DSH Desktop — Linux
+        - DSH Web
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      placeholder: "e.g. 0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Click ...\n3. See ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Other context
+      description: Other enabled panel/sidebar plugins, which right bar state, light/dark theme, etc.

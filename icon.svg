@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <!-- Original tab-workspace glyph: a stacked pair of tabs with a plus badge. -->
+  <defs>
+    <linearGradient id="tabBlue" x1="5" y1="6" x2="29" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2563EB"/>
+      <stop offset="1" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+  <rect width="36" height="36" rx="9" fill="#EAF4FF"/>
+  <rect x="6.5" y="8.5" width="19" height="16" rx="3.2" fill="#FFFFFF" fill-opacity=".72" stroke="#93C5FD" stroke-width="1.2"/>
+  <path d="M8.5 12.5c0-1.1.9-2 2-2h11c1.1 0 2 .9 2 2V17h-15v-4.5Z" fill="#BFDBFE"/>
+  <rect x="10.5" y="12" width="20" height="16" rx="3.5" fill="url(#tabBlue)"/>
+  <path d="M14.5 17.2h12" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity=".88"/>
+  <circle cx="28" cy="28" r="5.4" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+  <path d="M28 25.6v4.8M25.6 28h4.8" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,119 @@
+# DSH 多标签工作区
+
+[![CI](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**为 DeepSeek Harness（DSH）的全局面板提供浏览器式多标签栏。**
+
+![DSH 标签栏](assets/tab-bar.png)
+
+DSH 原先一次只在主内容区显示一个全局面板。本插件在主内容区顶部加一条 36px 的标签栏：点击左侧多个全局菜单，每个菜单都会成为一个标签，可随时切回、关闭，也可以通过 **+** 选择新建。
+
+[English](README.md)
+
+## 当前状态
+
+- **v0.1.0 公开预览版**（2026 年 12 月）。
+- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证；Windows、Linux、Web 版尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
+- 正式包名 `dsh-tab-workspace`。若 npm 尚未上架，请先按下面的 GitHub 源码方式安装。
+- 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
+## 功能
+
+- **点击左侧菜单即开标签**：点击「插件」「GitHub」「WeKnora」等全局左侧菜单时，若该面板尚未打开则新增标签并激活；已打开则只切换，不重复创建。
+- **切换与关闭**：点击标签切换；点标签上的 × 关闭。关闭当前标签后，优先切到右侧相邻标签，其次左侧，最后回到固定的「对话」标签。
+- **固定的对话标签**：第一个标签始终是「对话」，跟随当前选中的会话，不可关闭。
+- **+ 新建标签菜单**：列出当前可用的左侧面板，保留原图标，并标注「已打开」。选择后新建或切换到该面板。
+- **本机持久化**：打开的标签和上次激活的标签保存在本机，重启 DSH 后自动恢复仍可用项；已卸载插件的失效标签在启动宽限期后清理。
+- **键盘支持**：聚焦标签时可用 ←/→、Home、End 切换，Delete/Backspace 关闭可关闭标签；+ 菜单支持 ↑/↓/Home/End 和 Esc。
+- **跟随 DSH 布局**：符合 DSH 主题；窗口缩放、侧栏与右侧栏变化时自动对齐；为 macOS 窗口左上角控件预留空间；尊重减弱动效设置。
+- **不联网、不埋点、不读取会话内容。**
+
+## 安装
+
+### 在 DSH 界面中安装
+
+1. 打开 **插件 → 添加插件**。
+2. 输入 `dsh-tab-workspace` 并安装，然后点击 **立即启用**。
+
+也可以直接从 GitHub 源码安装：
+
+```sh
+dsh plugin --profile <profile> add github:yuyang-lion/dsh-tab-workspace
+```
+
+请使用 DSH 实际启动的 profile（DSH Desktop 通常是 `desktop`）。如果宿主没有热重载新 bundle，请重启 DSH 或重新组合 profile。
+
+### 从本地源码安装
+
+```sh
+npm ci
+npm run build
+# 然后在 DSH profile 的插件管理器里添加该目录，或使用：
+# dsh plugin --profile <profile> add <目录绝对路径>
+```
+
+安装后，主内容区顶部会出现标签栏；不会额外添加左侧菜单入口。
+
+## 使用方式
+
+- 点击 **GitHub**、**WeKnora**、**插件** 等任意左侧全局菜单：对应标签会出现在顶部。
+- 用顶部标签切换面板。可关闭标签支持鼠标中键关闭，聚焦标签按钮时按 Delete 也能关闭。
+- 点击 **+** 打开面板选择菜单；已打开的会标为「已打开」，点击即在已有标签间切换。
+- 打开的标签与上次激活标签在重启 DSH 后恢复；若某个面板不再注册，对应标签会被清理。
+
+## 工作原理
+
+- 一个纯客户端 UI 插件只贡献一个 `shell.overlay` 条目：订阅 `ctx.layout.panelInfo`，点击标签时调用 DSH 自带的 `ctx.layout.selectPanel()`。不替换 DSH 的布局，也不改动其他插件的主面板。
+- 标签栏在主内容列顶部预留 36px；主内容列定位采用防御式查找，DSH 的 frame 尚未就绪时会自动重试。
+- 标签标题与图标来自 `sidebar.panellist` 的注册项；没有侧栏入口的主面板会回退为面板 id 与通用图标。
+- 状态保存在 `localStorage` 的 `dsh.tabworkspace.v1` 中，只包含面板 id、顺序与当前激活 id。
+- 构建：[scripts/build.mjs](scripts/build.mjs) 用 esbuild 把 [src/](src/) 打包成 DSH 模块表格式的 [client.js](client.js)。React 保持外部依赖，由 DSH 模块表提供。
+- 更多细节：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+## 兼容性
+
+| 环境 | 状态 |
+|---|---|
+| macOS 桌面版 DSH 0.3.0-rc.4 | 已验证：左侧菜单开标签、切换、关闭、+ 选择、重启恢复 |
+| DSH Web、Windows、Linux | 尚未测试 |
+| 其他 DSH 版本 | 尚未测试；manifest 声明 `engines.dsh: ^0.3.0-rc.4` |
+
+插件依赖 DSH 客户端扩展点（`shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`）。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。
+
+## 数据与隐私
+
+- 不发起网络请求，不做分析或遥测。
+- 不新增对会话内容、凭据或文件的访问。
+- 本地状态：DSH Web 源下的 `localStorage['dsh.tabworkspace.v1']`（标签 id、顺序、激活 id）。清除该键即可重置标签栏。
+- 图标来自已安装的 DSH 插件；每个图标都有错误边界保护。
+- 安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+
+## 已知限制
+
+- **同一个全局面板只有一个标签**：DSH 的 keyed `main` 槽位是单实例，0.1.0 不支持重复打开同一面板。
+- **对话是单个固定标签**，跟随当前会话；不是每个会话一个标签的会话管理器。
+- 切换仍走 DSH 原生主面板挂载：面板隐藏时是否保留内部状态由该面板决定，部分内置页面可能重新挂载；使用自管常驻层的访客类插件保持原行为。
+- 0.1.0 不支持拖拽排序，也没有标签右键菜单（关闭其他 / 关闭右侧）。
+- 同一 profile 的多个 DSH 窗口读取同一份持久化标签列表，窗口之间不做实时同步（后写生效）。
+- **+** 选择菜单只列出通过左侧栏注册的全局面板。
+
+## 开发
+
+需要 Node.js 20 或更高版本。
+
+```sh
+npm ci
+npm run build     # 把 src/ 打包成 client.js（该产物提交进仓库）
+npm test          # node:test 单元测试与 bundle 冒烟测试
+npm run check     # 包与仓库就绪检查
+npm run verify    # build + test + check
+```
+
+请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。
+
+## 贡献、安全与许可证
+
+- [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md)
+- [更新日志](CHANGELOG.md) · [架构说明](docs/ARCHITECTURE.md) · [验证清单](docs/VERIFICATION.md) · [发布手册](docs/PUBLISHING.md)
+- MIT © yuyang-lion

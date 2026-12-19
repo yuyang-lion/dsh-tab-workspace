@@ -1,0 +1,64 @@
+{
+  "name": "dsh-tab-workspace",
+  "version": "0.1.0",
+  "description": "Browser-style tabs for DeepSeek Harness global panels: left-sidebar menus open as tabs with switching, closing, a + picker and local persistence.",
+  "license": "MIT",
+  "author": "yuyang-lion",
+  "homepage": "https://github.com/yuyang-lion/dsh-tab-workspace#readme",
+  "bugs": {
+    "url": "https://github.com/yuyang-lion/dsh-tab-workspace/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuyang-lion/dsh-tab-workspace.git"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "tabs",
+    "tab-workspace",
+    "ui-plugin"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.4",
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "verify": "npm run build && npm test && npm run check",
+    "prepublishOnly": "npm run verify"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

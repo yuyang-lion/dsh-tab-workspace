@@ -1,0 +1,21 @@
+# Security policy
+
+## Supported versions
+
+| Version | Supported |
+|---|---|
+| 0.1.x | Yes (public preview) |
+| Older or unlisted builds | No |
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a security problem. Use GitHub's private vulnerability reporting: **Security → Advisories → Report a vulnerability** in this repository. Include the affected version, DSH version/OS, reproduction steps and impact. You should receive an acknowledgement within a few business days.
+
+## Security model and boundaries
+
+- DSH Tab Workspace is client-side UI code. It opens no sockets, starts no processes and adds no Host tools, prompts or session events.
+- It uses the DSH client services `ctx.slots`, `ctx.locale` and `ctx.layout`. It calls `ctx.layout.selectPanel()` to switch the existing main panel; it does not execute arbitrary panel code.
+- It renders the icon components supplied by already-installed DSH plugins inside an error boundary. Installing this plugin does not itself add scripts from third parties.
+- Persisted data is limited to tab ids, their order and the active tab id in `localStorage` at key `dsh.tabworkspace.v1` under the DSH Web origin. It does not persist conversation content, credentials or file data.
+- Clearing the key or uninstalling the plugin removes the tab strip; no other DSH state is modified.
+- DSH plugin code runs with the permissions of the DSH process. This is a general property of DSH plugins and not specific to Tab Workspace; only install plugins and bundles you trust.

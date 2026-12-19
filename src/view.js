@@ -1,0 +1,329 @@
+/**
+ * React view for the tab strip. It only talks to the controller through the
+ * runtime injected by the slot registration; layout discovery is delegated
+ * to layout.js so the DOM assumptions stay in one place.
+ */
+import * as React from 'react';
+import css from './styles.css';
+import { en } from './i18n.js';
+import { CONVERSATION } from './state.js';
+import { findContentColumn, frameOfBar } from './layout.js';
+
+const h = React.createElement;
+const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React;
+
+class IconBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() {}
+  render() {
+    if (this.state.failed) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+class SlotBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) {
+    try { console.error('[dsh-tab-workspace] tab bar disabled after an unexpected error', error); } catch (ignored) {}
+  }
+  render() {
+    if (this.state.failed) return null;
+    return this.props.children;
+  }
+}
+
+function PlusIcon() {
+  return h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('path', { d: 'M8 3.25v9.5M3.25 8h9.5', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' })
+  );
+}
+function CloseIcon() {
+  return h('svg', { width: 10, height: 10, viewBox: '0 0 10 10', fill: 'none', 'aria-hidden': 'true' },
+    h('path', { d: 'M2 2l6 6M8 2L2 8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' })
+  );
+}
+function ChatIcon() {
+  return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('path', { d: 'M2.5 3.8c0-.7.6-1.3 1.3-1.3h8.4c.7 0 1.3.6 1.3 1.3v5.9c0 .7-.6 1.3-1.3 1.3H7.4L4 13.3V11h-.2c-.7 0-1.3-.6-1.3-1.3V3.8Z', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round' })
+  );
+}
+function GenericIcon() {
+  return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('rect', { x: 2.25, y: 3, width: 11.5, height: 10, rx: 2, stroke: 'currentColor', strokeWidth: 1.3 }),
+    h('path', { d: 'M2.5 6.25h11', stroke: 'currentColor', strokeWidth: 1.3 })
+  );
+}
+
+function renderIcon(icon, label, isActive, size) {
+  const fallback = h(GenericIcon, null);
+  if (!icon) return fallback;
+  return h(IconBoundary, { fallback: fallback }, h(icon, { size: size, active: !!isActive }));
+}
+
+function TabWorkspaceBar(props) {
+  const runtime = props.tabWorkspaceRuntime;
+  const t = typeof props.t === 'function' ? props.t : function (key) { return en[key] || key; };
+  const state = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot);
+  const currentTabs = state.tabs;
+  const currentActive = state.active;
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const barRef = useRef(null);
+  const scrollRef = useRef(null);
+  const actionsRef = useRef(null);
+  const addRef = useRef(null);
+  const pickerRef = useRef(null);
+
+  const catalog = runtime.getCatalog();
+  const metadata = catalog.metadata;
+  const panelMetadata = catalog.panelMetadata;
+
+  function metaFor(id) {
+    if (id === CONVERSATION) return { label: t('conversation'), icon: null };
+    return metadata.get(id) || { label: id, icon: null };
+  }
+
+  // Reserve exactly the strip height at the top of DSH's main content column,
+  // anchored to the frame's overlay layer. Re-measure on layout changes.
+  useLayoutEffect(function () {
+    const bar = barRef.current;
+    if (!bar) return undefined;
+    let disposed = false;
+    let raf = 0;
+    let centerEl = null;
+    let frameEl = null;
+    let resizeObserver = null;
+    let mutationObserver = null;
+    let retryTimer = 0;
+    let retries = 0;
+
+    function schedule() {
+      if (disposed || raf !== 0) return;
+      raf = window.requestAnimationFrame(measure);
+    }
+    function scheduleRetry() {
+      if (disposed || retryTimer !== 0 || retries >= 80) return;
+      retries += 1;
+      retryTimer = window.setTimeout(function () {
+        retryTimer = 0;
+        measure();
+      }, 250);
+    }
+    function measure() {
+      raf = 0;
+      if (disposed) return;
+      const frame = frameOfBar(bar);
+      if (!frame) { scheduleRetry(); return; }
+      if (frame !== frameEl) {
+        frameEl = frame;
+        if (resizeObserver) resizeObserver.disconnect();
+        if (mutationObserver) mutationObserver.disconnect();
+        if (typeof ResizeObserver === 'function') {
+          resizeObserver = new ResizeObserver(schedule);
+          try { resizeObserver.observe(frame, { box: 'border-box' }); } catch (error) { resizeObserver.observe(frame); }
+        }
+        if (typeof MutationObserver === 'function') {
+          mutationObserver = new MutationObserver(schedule);
+          mutationObserver.observe(frame, {
+            attributes: true,
+            attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-drawer', 'data-rightbar-collapsed', 'data-rightbar-fullscreen']
+          });
+        }
+        window.addEventListener('resize', schedule);
+      }
+      const center = findContentColumn(frame, bar);
+      if (!center) { scheduleRetry(); return; }
+      retries = 0;
+      if (center !== centerEl) {
+        if (centerEl) centerEl.removeAttribute('data-dsh-tabw-center');
+        centerEl = center;
+        centerEl.setAttribute('data-dsh-tabw-center', 'true');
+        if (resizeObserver) {
+          try { resizeObserver.observe(center, { box: 'border-box' }); } catch (error) { resizeObserver.observe(center); }
+        }
+      }
+      let leading = 0;
+      try { leading = Number.parseFloat(window.getComputedStyle(frame).getPropertyValue('--dsh-frame-leading-clearance')) || 0; } catch (error) { leading = 0; }
+      const rect = center.getBoundingClientRect();
+      bar.style.left = rect.left + 'px';
+      bar.style.top = rect.top + 'px';
+      bar.style.width = rect.width + 'px';
+      bar.style.paddingLeft = Math.max(8, leading) + 'px';
+      bar.setAttribute('data-placed', 'true');
+    }
+    measure();
+    return function () {
+      disposed = true;
+      if (raf !== 0) window.cancelAnimationFrame(raf);
+      if (retryTimer !== 0) window.clearTimeout(retryTimer);
+      if (resizeObserver) resizeObserver.disconnect();
+      if (mutationObserver) mutationObserver.disconnect();
+      window.removeEventListener('resize', schedule);
+      if (centerEl) centerEl.removeAttribute('data-dsh-tabw-center');
+      bar.removeAttribute('data-placed');
+    };
+  }, []);
+
+  // Reveal the active tab when tabs overflow horizontally.
+  useEffect(function () {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const el = scroller.querySelector('.dsh-tabw-tab[data-active="true"]');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
+    if (rect.left < box.left) scroller.scrollLeft -= (box.left - rect.left) + 8;
+    else if (rect.right > box.right) scroller.scrollLeft += (rect.right - box.right) + 8;
+  }, [currentActive, currentTabs.length]);
+
+  // Close the + launcher on outside press or Escape, and focus its first row on open.
+  useEffect(function () {
+    if (!pickerOpen) return undefined;
+    function onPointerDown(event) {
+      const root = actionsRef.current;
+      if (root && !root.contains(event.target)) setPickerOpen(false);
+    }
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setPickerOpen(false);
+        if (addRef.current) addRef.current.focus();
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    const first = pickerRef.current && pickerRef.current.querySelector('.dsh-tabw-menuItem');
+    if (first) first.focus();
+    return function () {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [pickerOpen]);
+
+  function onTabKeyDown(event, id) {
+    const count = currentTabs.length;
+    const index = currentTabs.indexOf(id);
+    if (index === -1 || count === 0) return;
+    let next = index;
+    if (event.key === 'ArrowRight') next = (index + 1) % count;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + count) % count;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = count - 1;
+    else if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (id !== CONVERSATION) { event.preventDefault(); runtime.closeTab(id); }
+      return;
+    } else return;
+    event.preventDefault();
+    const targetId = currentTabs[next];
+    runtime.chooseTab(targetId);
+    const list = scrollRef.current ? scrollRef.current.querySelectorAll('.dsh-tabw-select') : [];
+    const target = list[next];
+    if (target && typeof target.focus === 'function') target.focus();
+  }
+
+  function onMenuKeyDown(event) {
+    const picker = pickerRef.current;
+    if (!picker) return;
+    const items = Array.prototype.slice.call(picker.querySelectorAll('.dsh-tabw-menuItem'));
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement);
+    let next = index;
+    if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    items[next].focus();
+  }
+
+  const tabNodes = currentTabs.map(function (id) {
+    const isActive = id === currentActive;
+    const pinned = id === CONVERSATION;
+    const meta = metaFor(id);
+    const label = meta.label || id;
+    return h('div', {
+      key: id,
+      className: 'dsh-tabw-tab',
+      'data-dsh-tabw-tab': id,
+      'data-active': isActive ? 'true' : 'false',
+      'data-pinned': pinned ? 'true' : undefined,
+      role: 'presentation'
+    },
+      h('button', {
+        type: 'button', role: 'tab', className: 'dsh-tabw-select',
+        'aria-selected': isActive, tabIndex: isActive ? 0 : -1,
+        title: label,
+        onClick: function () { if (!isActive) runtime.chooseTab(id); },
+        onKeyDown: function (event) { onTabKeyDown(event, id); },
+        onAuxClick: function (event) { if (event.button === 1 && !pinned) { event.preventDefault(); runtime.closeTab(id); } }
+      },
+        h('span', { className: 'dsh-tabw-icon', 'aria-hidden': 'true' },
+          pinned ? h(ChatIcon, null) : renderIcon(meta.icon, label, isActive, 14)),
+        h('span', { className: 'dsh-tabw-label' }, label)
+      ),
+      pinned ? null : h('button', {
+        type: 'button', className: 'dsh-tabw-close', tabIndex: isActive ? 0 : -1,
+        'aria-label': t('closeTab') + ': ' + label,
+        title: t('closeTab'),
+        onClick: function (event) { event.stopPropagation(); runtime.closeTab(id); }
+      }, h(CloseIcon, null))
+    );
+  });
+
+  const menuRows = panelMetadata.map(function (item) {
+    const isOpen = currentTabs.indexOf(item.id) !== -1;
+    return h('button', {
+      key: item.id, type: 'button', role: 'menuitem', className: 'dsh-tabw-menuItem',
+      'aria-current': currentActive === item.id ? 'page' : undefined,
+      onClick: function () {
+        setPickerOpen(false);
+        runtime.chooseTab(item.id);
+      }
+    },
+      h('span', { className: 'dsh-tabw-icon', 'aria-hidden': 'true' }, renderIcon(item.icon, item.label, false, 14)),
+      h('span', { className: 'dsh-tabw-menuLabel' }, item.label),
+      isOpen ? h('span', { className: 'dsh-tabw-menuState' }, t('opened')) : null
+    );
+  });
+
+  const picker = pickerOpen ? h('div', {
+    id: 'dsh-tabw-picker', className: 'dsh-tabw-picker', role: 'menu', ref: pickerRef,
+    'aria-label': t('pickerHeading'), onKeyDown: onMenuKeyDown
+  },
+    h('p', { className: 'dsh-tabw-pickerHeading' }, t('pickerHeading')),
+    h('p', { className: 'dsh-tabw-pickerHint' }, t('pickerHint')),
+    menuRows.length > 0 ? menuRows : h('div', { className: 'dsh-tabw-menuEmpty' }, t('emptyPicker'))
+  ) : null;
+
+  return h(React.Fragment, null,
+    h('style', null, css),
+    h('div', { className: 'dsh-tabw-bar', ref: barRef, 'data-dsh-tabw-bar': '' },
+      h('div', { className: 'dsh-tabw-scroll', role: 'tablist', 'aria-label': t('tabsLabel'), ref: scrollRef }, tabNodes),
+      h('div', { className: 'dsh-tabw-actions', ref: actionsRef },
+        h('button', {
+          type: 'button', ref: addRef, className: 'dsh-tabw-add',
+          'aria-label': t('newTab'), title: t('newTab'),
+          'aria-haspopup': 'menu', 'aria-expanded': pickerOpen ? 'true' : 'false',
+          'aria-controls': pickerOpen ? 'dsh-tabw-picker' : undefined,
+          onClick: function () { setPickerOpen(function (value) { return !value; }); }
+        }, h(PlusIcon, null)),
+        picker
+      )
+    )
+  );
+}
+
+/** Slot entry: guard missing runtime and render errors before touching hooks. */
+export function TabWorkspaceSlot(props) {
+  if (!props || !props.tabWorkspaceRuntime) return null;
+  return h(SlotBoundary, null, h(TabWorkspaceBar, props));
+}

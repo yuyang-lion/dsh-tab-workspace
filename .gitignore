@@ -1,0 +1,19 @@
+# Dependencies and build/test caches
+node_modules/
+.npm-cache/
+coverage/
+*.tgz
+
+# macOS / removable-volume metadata
+.DS_Store
+._*
+.AppleDouble/
+
+# Local editor and secret files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.log
+*.local
