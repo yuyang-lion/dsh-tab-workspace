@@ -13,7 +13,7 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 
 ## Status
 
-- **v0.1.0 — public preview** (December 2026).
+- **v0.2.0 — public preview** (December 2026).
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS. Windows, Linux and plain Web were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package name is `dsh-tab-workspace`. If the npm listing is not live yet, install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -24,8 +24,11 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 - **Switch, close, stay oriented** — click any tab to switch. `×` closes it. Closing the active tab moves to its right neighbour, then its left, then the pinned Chat tab.
 - **Pinned Chat tab** — the first tab is always Chat and follows the currently selected session.
 - **+ new-tab picker** — opens a menu of the available left-sidebar panels with their original icons and an “Open” marker for already open panels. Choose one to add or focus it.
+- **Drag to reorder** — drag a panel tab onto another tab; an insertion line shows whether it will land before or after it. The pinned Chat tab stays first and the new order is persisted.
+- **Tab actions** — right-click a tab for Close, Close other tabs, Close tabs to the right, and Reopen closed tab when available. Only actions that apply to that tab are shown.
+- **Reopen closed tab** — after closing, use Reopen closed tab from a tab context menu or the `+` picker. The current runtime remembers up to 25 closed panel ids.
 - **Local persistence** — open tabs and the last active tab are stored locally and restored after a DSH restart when those panels are still registered.
-- **Keyboard support** — on a focused tab: ArrowLeft / ArrowRight, Home, End; Delete / Backspace closes a closable tab. The `+` menu supports Up/Down/Home/End and Escape.
+- **Keyboard support** — on a focused tab: ArrowLeft / ArrowRight, Home, End; Delete / Backspace closes a closable tab. The `+` menu and tab context menus support Up/Down/Home/End and Escape.
 - **Fits the frame** — follows the DSH theme, re-aligns on window resize and sidebar/right-bar changes, handles macOS window controls, and respects reduced motion.
 - **No network, no telemetry.**
 
@@ -91,10 +94,10 @@ The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`,
 
 ## Known limitations
 
-- **One tab per global panel.** DSH's keyed `main` slot is single-instance; two tabs for the same panel are not supported in 0.1.0.
+- **One tab per global panel.** DSH's keyed `main` slot is single-instance; two tabs for the same panel are not supported.
 - **Chat is one pinned tab** following the current session. This is not a per-session tab manager.
 - DSH's native main-panel mount is still used for switching. Whether a panel keeps its internal state while hidden depends on that panel; some built-in pages may remount. Plugins that use their own persistent guest layer keep working as before.
-- Tabs cannot be reordered by drag and there is no tab context menu (Close others / Close to the right) in 0.1.0.
+- No tab groups, extra tab pinning beyond the pinned Chat tab, or cross-window dragging. Reopen history is in memory for the current runtime and is capped at 25 entries.
 - Multiple DSH windows using the same profile read the same persisted tab list; changes are not live-synchronised between windows (last write wins).
 - The `+` picker lists sidebar-registered global panels only.
 

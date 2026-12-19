@@ -12,9 +12,13 @@ import {
   serializeState,
   openPanel,
   closePanel,
+  closeOtherTabs,
+  closeTabsToRight,
   pruneToLive,
   resolveRestore,
-  resolveLabel
+  resolveLabel,
+  reorderTabs,
+  isPanelId
 } from './state.js';
 
 function defaultStorage() {
@@ -50,6 +54,8 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   let tabs = normalizeTabs(stored.tabs);
   let active = readActiveFromLayout();
   let restoreCandidate = null;
+  const closedStack = [];
+  const MAX_CLOSED = 25;
   let startedAt = now();
   let revision = 0;
   let started = false;
@@ -197,11 +203,90 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   function closeTab(id) {
     const result = closePanel(tabs, active, id);
     if (!result) return;
+    recordClosed([id]);
     tabs = result.tabs;
     active = result.active;
     persist();
     emit();
     if (result.select !== null) chooseTab(result.select);
+  }
+
+  function recordClosed(ids) {
+    for (let i = 0; i < ids.length; i += 1) {
+      if (isPanelId(ids[i])) closedStack.push(ids[i]);
+    }
+    while (closedStack.length > MAX_CLOSED) closedStack.shift();
+  }
+
+  /** Reorder one panel tab using another tab as the drop anchor. */
+  function reorderTab(id, targetId, after) {
+    const next = reorderTabs(tabs, id, targetId === undefined ? null : targetId, after === true);
+    let changed = next.length !== tabs.length;
+    if (!changed) {
+      for (let i = 0; i < next.length; i += 1) {
+        if (next[i] !== tabs[i]) { changed = true; break; }
+      }
+    }
+    if (!changed) return false;
+    tabs = next;
+    persist();
+    emit();
+    return true;
+  }
+
+  /** Close all closable tabs except the one the action was invoked on. */
+  function closeOtherTabsFor(id) {
+    const result = closeOtherTabs(tabs, active, id);
+    if (!result) return false;
+    recordClosed(result.closed);
+    tabs = result.tabs;
+    active = result.active;
+    persist();
+    emit();
+    if (result.select !== null) chooseTab(result.select);
+    return true;
+  }
+
+  /** Close every closable tab to the right of the supplied tab. */
+  function closeRightTabsFor(id) {
+    const result = closeTabsToRight(tabs, active, id);
+    if (!result) return false;
+    recordClosed(result.closed);
+    tabs = result.tabs;
+    active = result.active;
+    persist();
+    emit();
+    if (result.select !== null) chooseTab(result.select);
+    return true;
+  }
+
+  /** Whether at least one recently closed panel could be restored right now. */
+  function hasClosedTab() {
+    if (closedStack.length === 0) return false;
+    const live = liveMainKeys();
+    for (let i = closedStack.length - 1; i >= 0; i -= 1) {
+      const id = closedStack[i];
+      if (!tabs.includes(id) && live.has(id)) return true;
+    }
+    return false;
+  }
+
+  /** Reopen the most recent closed panel that is still available. */
+  function reopenClosedTab() {
+    let live = null;
+    while (closedStack.length > 0) {
+      const id = closedStack.pop();
+      if (!isPanelId(id) || tabs.indexOf(id) !== -1) continue;
+      if (live === null) live = liveMainKeys();
+      if (!live.has(id)) continue;
+      tabs = openPanel(tabs, id);
+      active = id;
+      persist();
+      emit();
+      chooseTab(id);
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -255,6 +340,11 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     stop: stop,
     chooseTab: chooseTab,
     closeTab: closeTab,
+    reorderTab: reorderTab,
+    closeOtherTabs: closeOtherTabsFor,
+    closeRightTabs: closeRightTabsFor,
+    hasClosedTab: hasClosedTab,
+    reopenClosedTab: reopenClosedTab,
     getCatalog: getCatalog
   };
 }

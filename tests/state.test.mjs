@@ -8,6 +8,9 @@ import {
   serializeState,
   openPanel,
   closePanel,
+  closeOtherTabs,
+  closeTabsToRight,
+  reorderTabs,
   pruneToLive,
   resolveRestore,
   resolveLabel
@@ -95,4 +98,38 @@ test('resolveLabel accepts strings and thunks and survives a throwing label', ()
   assert.equal(resolveLabel(''), '');
   assert.equal(resolveLabel(null), '');
   assert.equal(resolveLabel(() => '   '), '');
+});
+
+
+test('reorderTabs moves panel tabs around the pinned Chat tab', () => {
+  const tabs = [CONVERSATION, 'a', 'b', 'c'];
+  assert.deepEqual(reorderTabs(tabs, 'c', 'b', false), [CONVERSATION, 'a', 'c', 'b']);
+  assert.deepEqual(reorderTabs(tabs, 'a', 'c', true), [CONVERSATION, 'b', 'c', 'a']);
+  assert.deepEqual(reorderTabs(tabs, 'b', null, false), [CONVERSATION, 'a', 'c', 'b']);
+  assert.deepEqual(reorderTabs(tabs, 'c', CONVERSATION, true), [CONVERSATION, 'c', 'a', 'b']);
+  assert.deepEqual(reorderTabs(tabs, 'a', 'a', false), tabs);
+  assert.deepEqual(reorderTabs(tabs, CONVERSATION, 'c', true), tabs);
+  assert.deepEqual(reorderTabs(tabs, 'a', 'missing', false), tabs);
+  assert.deepEqual(reorderTabs(tabs, 'a', 'b', false), tabs);
+  assert.deepEqual(tabs, [CONVERSATION, 'a', 'b', 'c']);
+});
+
+test('closeOtherTabs keeps Chat, the context tab and selects it when needed', () => {
+  const tabs = [CONVERSATION, 'a', 'b', 'c'];
+  assert.deepEqual(closeOtherTabs(tabs, 'b', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: 'a', closed: ['b', 'c'] });
+  assert.deepEqual(closeOtherTabs(tabs, 'a', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: null, closed: ['b', 'c'] });
+  assert.deepEqual(closeOtherTabs(tabs, 'b', CONVERSATION), { tabs: [CONVERSATION], active: CONVERSATION, select: CONVERSATION, closed: ['a', 'b', 'c'] });
+  assert.equal(closeOtherTabs(tabs, 'a', 'missing'), null);
+  assert.equal(closeOtherTabs([CONVERSATION, 'a'], 'a', 'a'), null);
+  assert.equal(closeOtherTabs([CONVERSATION], CONVERSATION, CONVERSATION), null);
+});
+
+test('closeTabsToRight removes the suffix and moves selection when its tab closes', () => {
+  const tabs = [CONVERSATION, 'a', 'b', 'c'];
+  assert.deepEqual(closeTabsToRight(tabs, 'c', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: 'a', closed: ['b', 'c'] });
+  assert.deepEqual(closeTabsToRight(tabs, 'a', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: null, closed: ['b', 'c'] });
+  assert.deepEqual(closeTabsToRight(tabs, 'b', 'b'), { tabs: [CONVERSATION, 'a', 'b'], active: 'b', select: null, closed: ['c'] });
+  assert.equal(closeTabsToRight(tabs, 'c', 'c'), null);
+  assert.deepEqual(closeTabsToRight(tabs, 'c', CONVERSATION), { tabs: [CONVERSATION], active: CONVERSATION, select: CONVERSATION, closed: ['a', 'b', 'c'] });
+  assert.equal(closeTabsToRight(tabs, 'a', 'missing'), null);
 });

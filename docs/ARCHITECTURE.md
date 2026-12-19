@@ -65,6 +65,14 @@ On `start()` the controller subscribes to:
 - On startup the runtime reads the current DSH active panel. If the page started on Chat and a saved active panel is still in the list, the runtime waits until that panel has a live `main` slot, then calls `selectPanel` to restore it. The default grace period is 2.5 s.
 - After the grace period, slot-registry changes prune tabs whose main slot is no longer registered; the active tab falls back to Chat when needed.
 
+## Tab management actions (0.2.0)
+
+- **Reorder:** HTML5 drag events live in the view. Dropping on the left or right half of a tab calls `runtime.reorderTab(id, targetId, after)`; pure `reorderTabs()` inserts the moved panel there while keeping Chat pinned at index 0. The new order goes through the same persistence path as every other state change. Dropping on Chat inserts directly after it.
+- **Close others / Close to the right:** pure `closeOtherTabs()` and `closeTabsToRight()` return `{ tabs, active, select, closed }`. The controller records the closed ids, persists the new list, and calls `selectPanel()` only when the active tab was closed.
+- **Reopen closed tab:** the runtime keeps an in-memory `closedStack` (max 25) filled by single and bulk closes. `reopenClosedTab()` pops the most recent id that is still in the live `main` registry, appends it to the tabs, activates it and persists. `hasClosedTab()` drives whether the action appears in the context menu and + picker.
+- **Context menu:** rendered by the view only with applicable actions (Close for panel tabs; Close others when another closable tab exists; Close to the right when tabs follow; Reopen closed tab when history is non-empty). It closes on outside pointerdown, Escape, window blur, or action, supports Up/Down/Home/End and uses role=menu / menuitem.
+- **Drag/drop and drop indicators:** while dragging, the source tab is marked `data-dragging`; the current half-tab target gets `data-drop=before|after`, drawn as a 2 px insertion line. Drop/dragend resets the transient view state; a no-op move leaves state untouched.
+
 ## Layout anchoring
 
 DSH's root is a three-column CSS grid (sidebar | main | right bar). The overlay layer spans the whole frame. The view:

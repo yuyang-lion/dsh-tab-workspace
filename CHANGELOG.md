@@ -6,9 +6,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Planned
 
-- Tab context menu (close others, close to the right) and drag-to-reorder.
 - Upstream design discussion for per-session tabs and multi-instance panels after collecting beta feedback.
 - Compatibility runs against newer DSH releases.
+- Optional tab overflow menu/search and further accessibility testing.
+
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- Drag-to-reorder for panel tabs with before/after insertion indicators; the pinned Chat tab stays first and the new order is persisted.
+- Tab context menu with only applicable actions: Close, Close other tabs, Close tabs to the right, and Reopen closed tab.
+- Reopen closed tab from the tab context menu and the `+` picker; the current runtime keeps up to 25 closed panel ids.
+- Context menu keyboard navigation (Up/Down/Home/End), Escape/outside-click dismissal, and focus on open.
+- Unit and controller tests for reorder, bulk close, selection fallback, closed-tab history and reopen (31 tests total).
 
 ## [0.1.0] - 2026-12-19
 

@@ -150,3 +150,79 @@ export function resolveLabel(raw) {
     return '';
   }
 }
+
+
+/**
+ * Move one closable tab relative to another tab (drag-to-reorder).
+ * Chat stays pinned at index 0. Dropping on Chat always inserts directly after it.
+ * Returns the original array when the move would not change anything.
+ * @param {readonly string[]} tabs
+ * @param {string} id
+ * @param {string | null} targetId
+ * @param {boolean} [after]
+ * @returns {string[]}
+ */
+export function reorderTabs(tabs, id, targetId, after = false) {
+  if (id === CONVERSATION || tabs.indexOf(id) <= 0) return tabs.slice();
+  if (id === targetId) return tabs.slice();
+  if (targetId !== null && targetId !== CONVERSATION && tabs.indexOf(targetId) === -1) return tabs.slice();
+  const rest = tabs.filter(function (item) { return item !== id; });
+  let insertAt;
+  if (targetId === null) insertAt = rest.length;
+  else if (targetId === CONVERSATION) insertAt = 1;
+  else {
+    const targetIndex = rest.indexOf(targetId);
+    insertAt = targetIndex + (after ? 1 : 0);
+    if (insertAt < 1) insertAt = 1;
+  }
+  rest.splice(insertAt, 0, id);
+  if (rest.length === tabs.length && rest.every(function (item, index) { return item === tabs[index]; })) return tabs.slice();
+  return rest;
+}
+
+/**
+ * Close every closable panel tab except the tab the user invoked the action on.
+ * The pinned Chat tab always stays. Returns null when there is nothing to close.
+ * @param {readonly string[]} tabs
+ * @param {string} active
+ * @param {string} id
+ * @returns {{ tabs: string[], active: string, select: string | null, closed: string[] } | null}
+ */
+export function closeOtherTabs(tabs, active, id) {
+  const index = tabs.indexOf(id);
+  if (index === -1) return null;
+  const closed = tabs.filter(function (item, i) { return i > 0 && item !== id; });
+  if (closed.length === 0) return null;
+  const tabsOut = id === CONVERSATION ? [CONVERSATION] : [CONVERSATION, id];
+  const nextActive = id === CONVERSATION ? CONVERSATION : id;
+  return {
+    tabs: tabsOut,
+    active: nextActive,
+    select: active === nextActive ? null : nextActive,
+    closed: closed
+  };
+}
+
+/**
+ * Close every closable tab to the right of the supplied tab.
+ * Returns null when there is nothing to close.
+ * @param {readonly string[]} tabs
+ * @param {string} active
+ * @param {string} id
+ * @returns {{ tabs: string[], active: string, select: string | null, closed: string[] } | null}
+ */
+export function closeTabsToRight(tabs, active, id) {
+  const index = tabs.indexOf(id);
+  if (index === -1) return null;
+  const closed = tabs.slice(index + 1).filter(function (item) { return item !== CONVERSATION; });
+  if (closed.length === 0) return null;
+  const tabsOut = tabs.slice(0, index + 1);
+  const activeClosed = closed.indexOf(active) !== -1;
+  const nextActive = activeClosed ? id : active;
+  return {
+    tabs: tabsOut,
+    active: nextActive,
+    select: activeClosed ? id : null,
+    closed: closed
+  };
+}

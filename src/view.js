@@ -55,6 +55,11 @@ function ChatIcon() {
     h('path', { d: 'M2.5 3.8c0-.7.6-1.3 1.3-1.3h8.4c.7 0 1.3.6 1.3 1.3v5.9c0 .7-.6 1.3-1.3 1.3H7.4L4 13.3V11h-.2c-.7 0-1.3-.6-1.3-1.3V3.8Z', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round' })
   );
 }
+function ReopenIcon() {
+  return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('path', { d: 'M3 6.1A5.25 5.25 0 1 1 3.3 10.6M3 2.75v3.5h3.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })
+  );
+}
 function GenericIcon() {
   return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
     h('rect', { x: 2.25, y: 3, width: 11.5, height: 10, rx: 2, stroke: 'currentColor', strokeWidth: 1.3 }),
@@ -75,16 +80,21 @@ function TabWorkspaceBar(props) {
   const currentTabs = state.tabs;
   const currentActive = state.active;
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [tabMenu, setTabMenu] = useState(null);
+  const [draggingId, setDraggingId] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
 
   const barRef = useRef(null);
   const scrollRef = useRef(null);
   const actionsRef = useRef(null);
   const addRef = useRef(null);
   const pickerRef = useRef(null);
+  const tabMenuRef = useRef(null);
 
   const catalog = runtime.getCatalog();
   const metadata = catalog.metadata;
   const panelMetadata = catalog.panelMetadata;
+  const hasClosed = runtime.hasClosedTab();
 
   function metaFor(id) {
     if (id === CONVERSATION) return { label: t('conversation'), icon: null };
@@ -208,6 +218,32 @@ function TabWorkspaceBar(props) {
     };
   }, [pickerOpen]);
 
+  // Tab context menu: outside press / Escape closes it; focus the first action on open.
+  useEffect(function () {
+    if (!tabMenu) return undefined;
+    function onPointerDown(event) {
+      const menu = tabMenuRef.current;
+      if (menu && !menu.contains(event.target)) setTabMenu(null);
+    }
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setTabMenu(null);
+      }
+    }
+    function onBlur() { setTabMenu(null); }
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('blur', onBlur);
+    const first = tabMenuRef.current && tabMenuRef.current.querySelector('.dsh-tabw-contextItem');
+    if (first) first.focus();
+    return function () {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [tabMenu]);
+
   function onTabKeyDown(event, id) {
     const count = currentTabs.length;
     const index = currentTabs.indexOf(id);
@@ -245,6 +281,22 @@ function TabWorkspaceBar(props) {
     items[next].focus();
   }
 
+  function onContextMenuKeyDown(event) {
+    const menu = tabMenuRef.current;
+    if (!menu) return;
+    const items = Array.prototype.slice.call(menu.querySelectorAll('.dsh-tabw-contextItem'));
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement);
+    let next = index;
+    if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    items[next].focus();
+  }
+
   const tabNodes = currentTabs.map(function (id) {
     const isActive = id === currentActive;
     const pinned = id === CONVERSATION;
@@ -256,7 +308,49 @@ function TabWorkspaceBar(props) {
       'data-dsh-tabw-tab': id,
       'data-active': isActive ? 'true' : 'false',
       'data-pinned': pinned ? 'true' : undefined,
-      role: 'presentation'
+      'data-dragging': draggingId === id ? 'true' : undefined,
+      'data-drop': dropTarget && dropTarget.id === id ? (dropTarget.after ? 'after' : 'before') : undefined,
+      role: 'presentation',
+      draggable: !pinned,
+      onContextMenu: function (event) {
+        event.preventDefault();
+        setPickerOpen(false);
+        const maxX = Math.max(8, window.innerWidth - 232);
+        const maxY = Math.max(8, window.innerHeight - 188);
+        setTabMenu({ id: id, x: Math.max(8, Math.min(event.clientX, maxX)), y: Math.max(8, Math.min(event.clientY, maxY)) });
+      },
+      onDragStart: function (event) {
+        if (pinned) { event.preventDefault(); return; }
+        setPickerOpen(false);
+        setTabMenu(null);
+        setDraggingId(id);
+        try {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', id);
+        } catch (error) {}
+      },
+      onDragEnd: function () {
+        setDraggingId(null);
+        setDropTarget(null);
+      },
+      onDragOver: function (event) {
+        if (draggingId === null || draggingId === id) return;
+        event.preventDefault();
+        try { event.dataTransfer.dropEffect = 'move'; } catch (error) {}
+        const rect = event.currentTarget.getBoundingClientRect();
+        const after = id === CONVERSATION ? false : event.clientX > rect.left + rect.width / 2;
+        if (!dropTarget || dropTarget.id !== id || dropTarget.after !== after) setDropTarget({ id: id, after: after });
+      },
+      onDrop: function (event) {
+        if (draggingId === null || draggingId === id) return;
+        event.preventDefault();
+        const rect = event.currentTarget.getBoundingClientRect();
+        const after = id === CONVERSATION ? false : event.clientX > rect.left + rect.width / 2;
+        const movingId = draggingId;
+        setDraggingId(null);
+        setDropTarget(null);
+        runtime.reorderTab(movingId, id, after);
+      }
     },
       h('button', {
         type: 'button', role: 'tab', className: 'dsh-tabw-select',
@@ -295,12 +389,60 @@ function TabWorkspaceBar(props) {
     );
   });
 
+  const menuId = tabMenu && currentTabs.indexOf(tabMenu.id) !== -1 ? tabMenu.id : null;
+  const contextItems = [];
+  if (menuId !== null) {
+    const menuIndex = currentTabs.indexOf(menuId);
+    if (menuId !== CONVERSATION) {
+      contextItems.push({ key: 'close', label: t('closeTab'), run: function () { runtime.closeTab(menuId); } });
+    }
+    if (currentTabs.some(function (item) { return item !== CONVERSATION && item !== menuId; })) {
+      contextItems.push({ key: 'closeOthers', label: t('closeOthers'), run: function () { runtime.closeOtherTabs(menuId); } });
+    }
+    if (menuId !== CONVERSATION && menuIndex < currentTabs.length - 1) {
+      contextItems.push({ key: 'closeRight', label: t('closeRight'), run: function () { runtime.closeRightTabs(menuId); } });
+    }
+    if (hasClosed) {
+      contextItems.push({ key: 'reopen', label: t('reopenClosed'), run: function () { runtime.reopenClosedTab(); } });
+    }
+  }
+
+  const contextMenu = tabMenu && contextItems.length > 0 ? h('div', {
+    className: 'dsh-tabw-contextMenu', role: 'menu', ref: tabMenuRef,
+    'aria-label': t('tabMenuLabel'),
+    style: { left: tabMenu.x + 'px', top: tabMenu.y + 'px' },
+    onKeyDown: onContextMenuKeyDown,
+    onContextMenu: function (event) { event.preventDefault(); }
+  }, contextItems.map(function (item) {
+    return h('button', {
+      key: item.key, type: 'button', role: 'menuitem', className: 'dsh-tabw-contextItem',
+      'data-dsh-tabw-action': item.key,
+      onClick: function () {
+        setTabMenu(null);
+        item.run();
+      }
+    }, item.label);
+  })) : null;
+
+  const reopenRow = hasClosed ? h('button', {
+    type: 'button', role: 'menuitem', className: 'dsh-tabw-menuItem',
+    onClick: function () {
+      setPickerOpen(false);
+      runtime.reopenClosedTab();
+    }
+  },
+    h('span', { className: 'dsh-tabw-icon', 'aria-hidden': 'true' }, h(ReopenIcon, null)),
+    h('span', { className: 'dsh-tabw-menuLabel' }, t('reopenClosed'))
+  ) : null;
+
   const picker = pickerOpen ? h('div', {
     id: 'dsh-tabw-picker', className: 'dsh-tabw-picker', role: 'menu', ref: pickerRef,
     'aria-label': t('pickerHeading'), onKeyDown: onMenuKeyDown
   },
     h('p', { className: 'dsh-tabw-pickerHeading' }, t('pickerHeading')),
     h('p', { className: 'dsh-tabw-pickerHint' }, t('pickerHint')),
+    reopenRow,
+    reopenRow ? h('div', { className: 'dsh-tabw-menuSeparator', role: 'separator' }) : null,
     menuRows.length > 0 ? menuRows : h('div', { className: 'dsh-tabw-menuEmpty' }, t('emptyPicker'))
   ) : null;
 
@@ -314,11 +456,12 @@ function TabWorkspaceBar(props) {
           'aria-label': t('newTab'), title: t('newTab'),
           'aria-haspopup': 'menu', 'aria-expanded': pickerOpen ? 'true' : 'false',
           'aria-controls': pickerOpen ? 'dsh-tabw-picker' : undefined,
-          onClick: function () { setPickerOpen(function (value) { return !value; }); }
+          onClick: function () { setTabMenu(null); setPickerOpen(function (value) { return !value; }); }
         }, h(PlusIcon, null)),
         picker
       )
-    )
+    ),
+    contextMenu
   );
 }
 

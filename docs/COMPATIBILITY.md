@@ -4,7 +4,7 @@ Latest verification date: 2026-12-19.
 
 | DSH version | Surface | Status | Notes |
 |---|---|---|---|
-| 0.3.0-rc.4 | DSH Desktop, macOS | **Verified** | Manual smoke on the live app + 24 automated tests; see [VERIFICATION.md](VERIFICATION.md) |
+| 0.3.0-rc.4 | DSH Desktop, macOS | **Verified (0.1.0 baseline)** | Manual smoke on the live app; 31 automated tests for 0.2.0 pass. Pointer-driven 0.2 actions still need a quiet-window manual smoke; see [VERIFICATION.md](VERIFICATION.md) |
 | 0.3.0-rc.4 | DSH Web | Not tested | The code path is client-side only; a web smoke run is still needed |
 | 0.3.0-rc.4 | DSH Desktop, Windows / Linux | Not tested | CSS handles a Windows caption row, but no host smoke was run |
 | Other releases | All | Not claimed | `engines.dsh` is `^0.3.0-rc.4` |

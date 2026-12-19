@@ -26,7 +26,7 @@ Reference: [DSH plugin index guide](https://github.com/deepseek-ai/deepseek-harn
 ```sh
 npm run verify
 git status --short                 # should be clean
-git tag -a v0.1.0 -m "dsh-tab-workspace v0.1.0"
+git tag -a v0.2.0 -m "dsh-tab-workspace v0.2.0"
 git push origin main --follow-tags
 ```
 

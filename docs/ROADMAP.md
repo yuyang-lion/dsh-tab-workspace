@@ -2,20 +2,17 @@
 
 This roadmap is directional, not a promise of dates. Priorities change with beta feedback.
 
-## 0.1.0 — public preview (current)
+## 0.2.0 — tab management (current)
 
 - Hardened prototype: modular source, generated client bundle, tests and CI.
 - Core tabs, pinned Chat, `+` picker, keyboard, persistence/restore, layout resilience.
+- Drag to reorder tabs (pinned Chat stays first) with persisted order.
+- Tab context menu: Close, Close others, Close to the right, Reopen closed tab.
+- Reopen closed tab from the context menu and `+` picker (in-memory, up to 25 entries).
 
-## 0.2.0 — tab management
+## 0.1.0 — public preview
 
-Goal: close the most common browser-tab expectations without changing the mount model.
-
-- Context menu on a tab: Close, Close others, Close to the right, Keep pinned group.
-- Drag to reorder tabs; keep order persisted.
-- Reopen last closed tab.
-- Optional tab overflow menu / search when there are many tabs.
-- Optional small preferences block if DSH settings exposure is stable (e.g. density, show conversation tab label).
+- First public release with core tabs, pinned Chat, `+` picker, keyboard, persistence/restore, and responsive layout anchoring.
 
 ## 1.0.0 — stable public release
 
@@ -29,7 +26,7 @@ Exit criteria:
 
 ## 1.x and beyond — research items
 
-These need a product decision and possibly DSH upstream work; they are not in 0.1.0:
+These need a product decision and possibly DSH upstream work; they are not in 0.2.0:
 
 - **Per-session tabs**: multiple conversations as tabs. Needs a different main-panel mount model than DSH's single conversation main slot.
 - **Multiple instances per panel**: currently blocked by the keyed `main` slot being single per key.

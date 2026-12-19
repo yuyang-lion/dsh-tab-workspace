@@ -226,3 +226,88 @@ test('start/stop are leak-free: every subscription is disposed and stop is idemp
   runtime.stop();
   assert.deepEqual(fake.listenerCounts(), [0, 0, 0, 0]);
 });
+
+
+test('0.2 — reorderTab persists the new order without changing the active selection', () => {
+  const storage = createStorage();
+  const fake = createFakeContext();
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  fake.emitLayout('alpha');
+  fake.emitLayout('beta');
+  fake.emitLayout('gamma');
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'beta', 'gamma']);
+  assert.equal(runtime.getSnapshot().active, 'gamma');
+
+  assert.equal(runtime.reorderTab('gamma', 'alpha', false), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'gamma', 'alpha', 'beta']);
+  assert.equal(runtime.getSnapshot().active, 'gamma');
+  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)).tabs, [CONVERSATION, 'gamma', 'alpha', 'beta']);
+  assert.equal(runtime.reorderTab('gamma', 'gamma', false), false);
+  assert.equal(runtime.reorderTab(CONVERSATION, 'beta', true), false);
+  runtime.stop();
+});
+
+test('0.2 — closeOtherTabs records history and reopenClosedTab restores in reverse order', () => {
+  const storage = createStorage();
+  const fake = createFakeContext();
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  fake.emitLayout('alpha');
+  fake.emitLayout('beta');
+  fake.emitLayout('gamma');
+  assert.equal(runtime.hasClosedTab(), false);
+
+  assert.equal(runtime.closeOtherTabs('alpha'), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
+  assert.equal(runtime.getSnapshot().active, 'alpha');
+  assert.equal(runtime.hasClosedTab(), true);
+  assert.equal(fake.selectCalls[fake.selectCalls.length - 1], 'alpha');
+
+  assert.equal(runtime.reopenClosedTab(), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'gamma']);
+  assert.equal(runtime.getSnapshot().active, 'gamma');
+  assert.equal(runtime.reopenClosedTab(), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'gamma', 'beta']);
+  assert.equal(runtime.getSnapshot().active, 'beta');
+  assert.equal(runtime.hasClosedTab(), false);
+  assert.equal(runtime.reopenClosedTab(), false);
+  runtime.stop();
+});
+
+test('0.2 — closeRightTabs closes the suffix and reopens the most recent closed tab', () => {
+  const storage = createStorage();
+  const fake = createFakeContext();
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  fake.emitLayout('alpha');
+  fake.emitLayout('beta');
+  fake.emitLayout('gamma');
+
+  assert.equal(runtime.closeRightTabs('alpha'), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
+  assert.equal(runtime.getSnapshot().active, 'alpha');
+  assert.equal(runtime.hasClosedTab(), true);
+
+  assert.equal(runtime.reopenClosedTab(), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'gamma']);
+  assert.equal(runtime.getSnapshot().active, 'gamma');
+  assert.equal(runtime.hasClosedTab(), true);
+  runtime.stop();
+});
+
+test('0.2 — closeTab keeps a closed history entry and can be reopened', () => {
+  const storage = createStorage();
+  const fake = createFakeContext();
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  fake.emitLayout('alpha');
+  fake.emitLayout('beta');
+  runtime.closeTab('alpha');
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'beta']);
+  assert.equal(runtime.hasClosedTab(), true);
+  assert.equal(runtime.reopenClosedTab(), true);
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'beta', 'alpha']);
+  assert.equal(runtime.getSnapshot().active, 'alpha');
+  runtime.stop();
+});
