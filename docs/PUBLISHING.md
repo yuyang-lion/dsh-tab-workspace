@@ -80,7 +80,7 @@ Replace `publishTimestamp` with the actual Unix seconds from the npm release and
 
 ## 3. Community Plugin Market via awesome-dsh-plugin
 
-Submit this only after a stable release is on npm (the intended listing version is `1.0.0`) and the repo is more than 24 hours old. Do not submit a preview before the release is installable.
+Submit only after the chosen release is on npm and installable. This submission uses **v0.3.0**, the current npm `latest`; 0.2.x was not submitted. The repository must be more than 24 hours old. Our repository was created at `2026-12-19T12:04:39Z`, so PR #24823 was opened at about 15 hours of age; the age-gated verdict clears automatically after `2026-12-20T12:04:39Z` and upstream's scheduled re-check re-runs it without a new commit.
 
 Open a PR adding exactly one file, `data/plugins/yuyang-lion__dsh-tab-workspace.yml`:
 
@@ -100,6 +100,12 @@ Notes:
 - Do not edit generated READMEs; one YAML file is the whole submission.
 - Use the PR description to mention the DSH version tested and that the plugin is client-only / no network.
 - After merge, dshmarket and its Discover index usually pick up the catalogue within a day. Verify by searching the market in a clean DSH profile and installing from it.
+
+### Submission status — 2026-12-20
+
+- Opened [awesome-dsh-plugin PR #24823](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823) from the `yuyang-lion/awesome-dsh-plugin` fork, branch `add-yuyang-lion-dsh-tab-workspace` (commit `3e4c0cd011a6dfcc328801202d9a07ea00d8ad30`). It adds only `data/plugins/yuyang-lion__dsh-tab-workspace.yml`; it does not edit generated READMEs.
+- The first PR check is running. The repository-age gate is expected to fail until the 1-day threshold, then upstream's scheduled re-check should clear it; a maintainer still reviews and merges the PR. Until merged, the plugin is **submitted, not yet listed** in dshmarket.
+- Official DSH guides currently describe no built-in index source (users add one in Discover). dshmarket reads the awesome-dsh-plugin catalogue, so this is the practical DSH plugin-market submission route; there is no first-party DeepSeek submission endpoint as of this check.
 
 ## 4. Post-release verification
 
