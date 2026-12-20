@@ -13,8 +13,8 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 
 ## 当前状态
 
-- **v0.2.1 公开预览版**（2026 年 12 月）。
-- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证；Windows、Linux、Web 版尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
+- **v0.2.2 公开预览版**（2026 年 12 月）。
+- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心基线，并在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）验证 0.2 的指针交互与持久化；Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
@@ -78,8 +78,9 @@ npm run build
 
 | 环境 | 状态 |
 |---|---|
-| macOS 桌面版 DSH 0.3.0-rc.4 | 已验证：左侧菜单开标签、切换、关闭、+ 选择、重启恢复 |
-| DSH Web、Windows、Linux | 尚未测试 |
+| macOS 桌面版 DSH 0.3.0-rc.4 | 已验证核心基线：左侧菜单开标签、切换、关闭、+ 选择、重启恢复；0.2.2 自动化门禁通过 |
+| macOS DSH Web 0.3.0-rc.4（Chromium） | 已在 npm 0.2.1 验证：侧栏开标签、拖拽排序及刷新持久化、右键关闭、+ 重新打开；0.2.2 自动化门禁通过 |
+| Windows/Linux 桌面版；其他 DSH Web 浏览器与系统 | 尚未测试 |
 | 其他 DSH 版本 | 尚未测试；manifest 声明 `engines.dsh: ^0.3.0-rc.4` |
 
 插件依赖 DSH 客户端扩展点（`shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`）。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。

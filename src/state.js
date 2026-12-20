@@ -76,13 +76,20 @@ export function serializeState(tabs, active) {
 
 /**
  * Add a panel id to the end of the tab list if it is not already there.
+ * The runtime and the stored state share the same bound. When the bound is
+ * reached, the oldest closable panel is evicted so the newly selected panel
+ * is never missing from its own tab list (Chat stays pinned at index 0).
  * @param {readonly string[]} tabs
  * @param {unknown} id
+ * @param {number} [maxTabs]
  * @returns {string[]}
  */
-export function openPanel(tabs, id) {
+export function openPanel(tabs, id, maxTabs = MAX_TABS) {
   if (!isPanelId(id) || tabs.indexOf(id) !== -1) return tabs;
-  return tabs.concat([id]);
+  const limit = Number.isFinite(maxTabs) && maxTabs > 1 ? Math.floor(maxTabs) : MAX_TABS;
+  if (tabs.length < limit) return tabs.concat([id]);
+  const newest = limit > 2 ? tabs.slice(1).slice(-(limit - 2)) : [];
+  return [tabs[0]].concat(newest, [id]);
 }
 
 /**

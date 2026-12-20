@@ -138,9 +138,12 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     const next = readActiveFromLayout();
     let changed = false;
     if (next !== CONVERSATION && tabs.indexOf(next) === -1) {
+      const previous = tabs;
       tabs = openPanel(tabs, next);
+      recordClosed(previous.filter(function (id) { return id !== CONVERSATION && tabs.indexOf(id) === -1; }));
       changed = true;
     }
+    if (next !== CONVERSATION) forgetClosed([next]);
     if (active !== next) { active = next; changed = true; }
     if (changed) { persist(); emit(); }
   }
@@ -213,9 +216,21 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
 
   function recordClosed(ids) {
     for (let i = 0; i < ids.length; i += 1) {
-      if (isPanelId(ids[i])) closedStack.push(ids[i]);
+      const id = ids[i];
+      if (!isPanelId(id)) continue;
+      forgetClosed([id]);
+      closedStack.push(id);
     }
     while (closedStack.length > MAX_CLOSED) closedStack.shift();
+  }
+
+  /** A panel opened again through the sidebar/picker is no longer "closed". */
+  function forgetClosed(ids) {
+    for (let i = 0; i < ids.length; i += 1) {
+      for (let j = closedStack.length - 1; j >= 0; j -= 1) {
+        if (closedStack[j] === ids[i]) closedStack.splice(j, 1);
+      }
+    }
   }
 
   /** Reorder one panel tab using another tab as the drop anchor. */
@@ -279,7 +294,10 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
       if (!isPanelId(id) || tabs.indexOf(id) !== -1) continue;
       if (live === null) live = liveMainKeys();
       if (!live.has(id)) continue;
+      const previous = tabs;
       tabs = openPanel(tabs, id);
+      recordClosed(previous.filter(function (item) { return item !== CONVERSATION && tabs.indexOf(item) === -1; }));
+      forgetClosed([id]);
       active = id;
       persist();
       emit();

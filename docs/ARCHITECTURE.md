@@ -60,17 +60,18 @@ On `start()` the controller subscribes to:
 { "tabs": ["conversation", "github", "weknora"], "active": "github" }
 ```
 
-- Only built-in string ids are accepted; invalid entries/duplicates are dropped and the stored tail is capped (`MAX_TABS = 40`). A corrupted or hostile value falls back to a single Chat tab.
+- Only built-in string ids are accepted; invalid entries/duplicates are dropped and both the runtime tab list and stored state share `MAX_TABS = 40`. A corrupted or hostile value falls back to a single Chat tab. If a 41st distinct panel is selected, the oldest closable panel is evicted into closed-tab history (Chat stays pinned and the newly selected panel remains active), so memory and persisted state never disagree after reload.
 - Chat (`conversation`) is always the first tab and is not closable.
 - On startup the runtime reads the current DSH active panel. If the page started on Chat and a saved active panel is still in the list, the runtime waits until that panel has a live `main` slot, then calls `selectPanel` to restore it. The default grace period is 2.5 s.
 - After the grace period, slot-registry changes prune tabs whose main slot is no longer registered; the active tab falls back to Chat when needed.
 
-## Tab management actions (0.2.0)
+## Tab management actions (0.2.x)
 
 - **Reorder:** HTML5 drag events live in the view. Dropping on the left or right half of a tab calls `runtime.reorderTab(id, targetId, after)`; pure `reorderTabs()` inserts the moved panel there while keeping Chat pinned at index 0. The new order goes through the same persistence path as every other state change. Dropping on Chat inserts directly after it.
 - **Close others / Close to the right:** pure `closeOtherTabs()` and `closeTabsToRight()` return `{ tabs, active, select, closed }`. The controller records the closed ids, persists the new list, and calls `selectPanel()` only when the active tab was closed.
-- **Reopen closed tab:** the runtime keeps an in-memory `closedStack` (max 25) filled by single and bulk closes. `reopenClosedTab()` pops the most recent id that is still in the live `main` registry, appends it to the tabs, activates it and persists. `hasClosedTab()` drives whether the action appears in the context menu and + picker.
-- **Context menu:** rendered by the view only with applicable actions (Close for panel tabs; Close others when another closable tab exists; Close to the right when tabs follow; Reopen closed tab when history is non-empty). It closes on outside pointerdown, Escape, window blur, or action, supports Up/Down/Home/End and uses role=menu / menuitem.
+- **Reopen closed tab:** the runtime keeps an in-memory `closedStack` (max 25, deduplicated) filled by single and bulk closes and capacity evictions. `reopenClosedTab()` pops the most recent id that is still in the live `main` registry, appends it to the tabs, activates it and persists; opening a previously closed panel again through the sidebar or picker clears its stale stack entry. `hasClosedTab()` drives whether the action appears in the context menu and + picker.
+- **Context menu:** rendered by the view only with applicable actions (Close for panel tabs; Close others when another closable tab exists; Close to the right when tabs follow; Reopen closed tab when history is non-empty). It closes on outside pointerdown, Escape, window blur, or action, supports Up/Down/Home/End and uses role=menu / menuitem. Opening via keyboard anchors it beside the invoking tab; Escape returns focus to that tab, and state-changing actions move focus to the resulting active tab.
+- **Focus handoff:** closing with Delete/Backspace, middle click, the × button, or a context action uses the runtime's result to focus the new active tab after React commits, instead of leaving focus on `document.body`.
 - **Drag/drop and drop indicators:** while dragging, the source tab is marked `data-dragging`; the current half-tab target gets `data-drop=before|after`, drawn as a 2 px insertion line. Drop/dragend resets the transient view state; a no-op move leaves state untouched.
 
 ## Layout anchoring
@@ -102,6 +103,6 @@ All listeners and DOM changes live inside the slot component effect and are remo
 ## Build and release
 
 - `npm run build` runs `scripts/build.mjs`: esbuild (`format: cjs`, `platform: browser`, target Chrome 114, React external, CSS text loader) → wrapped in `window.__ModuleLoader__.load({ id: 'dsh-tab-workspace', factory(require) { … } })`.
-- `npm run verify` = build + `node --test` + `scripts/check.mjs`.
+- `npm run verify` = build + `node --test` + `scripts/check.mjs`. The suite includes `tests/view.test.mjs`, which loads the built client bundle with React 18, jsdom and a fake DSH context to exercise real DOM events, focus, drag reorder, and localStorage restore.
 - CI runs `npm ci`, build, tests, check, verifies the committed artifact is current, and runs `npm pack --dry-run`.
 - See [PUBLISHING.md](PUBLISHING.md) for GitHub and plugin-market release steps.

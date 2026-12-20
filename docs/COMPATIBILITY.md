@@ -1,12 +1,12 @@
 # Compatibility
 
-Latest verification date: 2026-12-19.
+Latest verification date: 2026-12-20.
 
 | DSH version | Surface | Status | Notes |
 |---|---|---|---|
-| 0.3.0-rc.4 | DSH Desktop, macOS | **Verified (0.1.0 baseline)** | Manual smoke on the live app; 31 automated tests for 0.2.0 pass. Pointer-driven 0.2 actions still need a quiet-window manual smoke; see [VERIFICATION.md](VERIFICATION.md) |
-| 0.3.0-rc.4 | DSH Web | Not tested | The code path is client-side only; a web smoke run is still needed |
-| 0.3.0-rc.4 | DSH Desktop, Windows / Linux | Not tested | CSS handles a Windows caption row, but no host smoke was run |
+| 0.3.0-rc.4 | DSH Desktop, macOS | **Verified (0.1.0 baseline; 0.2.2 automated gate)** | Manual 0.1 smoke on the live Desktop app plus automated state/controller/UI coverage for 0.2.2. The 0.2 pointer checks below were run in DSH Web, not repeated in the native Desktop window. |
+| 0.3.0-rc.4 | DSH Web, Chromium on macOS | **Verified (0.2.1 pointer smoke; 0.2.2 automated gate)** | Disposable fresh Web profile installed from npm as `dsh-tab-workspace@0.2.1`: sidebar opened 插件 and 自动化任务 tabs, `+` reopened a closed tab, dragging 自动化任务 onto 插件 reordered the tabs, the active tab stayed selected, and reload restored the order and active tab; right-clicking the inactive 插件 tab showed only applicable actions and closed it. See [VERIFICATION.md](VERIFICATION.md) |
+| 0.3.0-rc.4 | DSH Web, other browsers/OS; Windows/Linux Desktop | Not tested | Engine range is not widened by this run |
 | Other releases | All | Not claimed | `engines.dsh` is `^0.3.0-rc.4` |
 
 ## Required DSH client services and slots

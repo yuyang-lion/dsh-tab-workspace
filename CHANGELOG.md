@@ -10,6 +10,19 @@ All notable changes to this project are documented here. The format follows [Kee
 - Compatibility runs against newer DSH releases.
 - Optional tab overflow menu/search and further accessibility testing.
 
+## [0.2.2] - 2026-12-20
+
+### Added
+
+- A jsdom + React 18 view-test suite that loads the built client bundle and exercises real DOM events, focus, drag reorder, and localStorage restore (43 tests total).
+
+### Fixed
+
+- The runtime now enforces the same `MAX_TABS = 40` bound as stored state. At the limit, the oldest closable panel is evicted into closed-tab history so the newly selected panel is persisted as active instead of disappearing after reload.
+- Reopening a closed panel through the sidebar or `+` picker removes its stale history entry; close records are deduplicated so repeated close/manual-reopen cycles cannot crowd out real closed tabs from the 25-slot stack.
+- Closing the active tab with Delete/Backspace, middle click, the close button, or a context-menu action hands focus to the new active tab. Escape in a tab context menu returns focus to its invoking tab.
+- Keyboard-invoked tab context menus open beside the tab instead of falling back to the viewport's top-left corner.
+
 ## [0.2.1] - 2026-12-20
 
 ### Added

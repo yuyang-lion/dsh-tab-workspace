@@ -311,3 +311,66 @@ test('0.2 — closeTab keeps a closed history entry and can be reopened', () => 
   assert.equal(runtime.getSnapshot().active, 'alpha');
   runtime.stop();
 });
+
+test('runtime keeps MAX_TABS, evicts the oldest panel, and persists the same active tab', () => {
+  const storage = createStorage();
+  const ids = Array.from({ length: 45 }, function (_, i) { return 'p' + i; });
+  const fake = createFakeContext({ main: ids });
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  for (const id of ids) fake.emitLayout(id);
+  const snapshot = runtime.getSnapshot();
+  assert.equal(snapshot.tabs.length, 40);
+  assert.equal(snapshot.tabs[0], CONVERSATION);
+  assert.equal(snapshot.tabs.includes('p0'), false);
+  assert.equal(snapshot.tabs[snapshot.tabs.length - 1], 'p44');
+  assert.equal(snapshot.active, 'p44');
+  const saved = JSON.parse(storage.read(STORAGE_KEY));
+  assert.deepEqual(saved.tabs, snapshot.tabs);
+  assert.equal(saved.active, 'p44');
+  assert.deepEqual(snapshot.tabs.slice(1, 4), ['p6', 'p7', 'p8']);
+  runtime.stop();
+});
+
+test('manually opening a closed panel clears its history entry and cannot flood the 25-slot stack', () => {
+  const storage = createStorage();
+  const fake = createFakeContext();
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  fake.emitLayout('alpha');
+  fake.emitLayout('beta');
+  fake.emitLayout('gamma');
+  runtime.closeTab('gamma');
+  assert.equal(runtime.hasClosedTab(), true);
+  fake.emitLayout('gamma');
+  assert.equal(runtime.hasClosedTab(), false, 'sidebar reopening consumes the closed entry');
+  for (let i = 0; i < 30; i += 1) {
+    runtime.closeTab('gamma');
+    fake.emitLayout('gamma');
+  }
+  runtime.closeTab('alpha');
+  assert.equal(runtime.hasClosedTab(), true);
+  assert.equal(runtime.reopenClosedTab(), true);
+  assert.equal(runtime.getSnapshot().tabs.includes('alpha'), true);
+  assert.equal(runtime.hasClosedTab(), false, 'stale gamma entries must not remain');
+  runtime.stop();
+});
+
+test('reopening a closed panel at the tab limit evicts the oldest panel and keeps selection valid', () => {
+  const storage = createStorage();
+  const ids = Array.from({ length: 40 }, function (_, i) { return 'limit-' + i; });
+  const fake = createFakeContext({ main: ids.concat(['extra']) });
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  for (const id of ids) fake.emitLayout(id);
+  fake.emitLayout('extra');
+  assert.equal(runtime.getSnapshot().tabs.length, 40);
+  assert.equal(runtime.getSnapshot().active, 'extra');
+  runtime.closeTab('extra');
+  assert.equal(runtime.hasClosedTab(), true);
+  assert.equal(runtime.reopenClosedTab(), true);
+  assert.equal(runtime.getSnapshot().tabs.length, 40);
+  assert.equal(runtime.getSnapshot().tabs.includes('extra'), true);
+  assert.equal(runtime.getSnapshot().active, 'extra');
+  runtime.stop();
+});

@@ -90,6 +90,7 @@ function TabWorkspaceBar(props) {
   const addRef = useRef(null);
   const pickerRef = useRef(null);
   const tabMenuRef = useRef(null);
+  const pendingFocusRef = useRef(null);
 
   const catalog = runtime.getCatalog();
   const metadata = catalog.metadata;
@@ -194,6 +195,39 @@ function TabWorkspaceBar(props) {
     else if (rect.right > box.right) scroller.scrollLeft += (rect.right - box.right) + 8;
   }, [currentActive, currentTabs.length]);
 
+  // Focus handoff for actions that remove the element that owned focus.
+  useEffect(function () {
+    const id = pendingFocusRef.current;
+    if (id === null) return;
+    pendingFocusRef.current = null;
+    const target = tabButtonFor(id);
+    if (target) target.focus();
+  }, [state.revision]);
+
+  function tabButtonFor(id) {
+    const scroller = scrollRef.current;
+    if (!scroller) return null;
+    const wrappers = scroller.querySelectorAll('.dsh-tabw-tab');
+    for (let i = 0; i < wrappers.length; i += 1) {
+      if (wrappers[i].getAttribute('data-dsh-tabw-tab') === id) {
+        return wrappers[i].querySelector('.dsh-tabw-select');
+      }
+    }
+    return null;
+  }
+
+  function runAndFocus(action) {
+    const before = runtime.getSnapshot().revision;
+    action();
+    const after = runtime.getSnapshot();
+    if (after.revision !== before) pendingFocusRef.current = after.active;
+  }
+
+  function closeTabWithFocus(id) {
+    if (id === CONVERSATION || runtime.getSnapshot().tabs.indexOf(id) === -1) return;
+    runAndFocus(function () { runtime.closeTab(id); });
+  }
+
   // Close the + launcher on outside press or Escape, and focus its first row on open.
   useEffect(function () {
     if (!pickerOpen) return undefined;
@@ -229,6 +263,8 @@ function TabWorkspaceBar(props) {
       if (event.key === 'Escape') {
         event.stopPropagation();
         setTabMenu(null);
+        const target = tabButtonFor(tabMenu.id);
+        if (target) target.focus();
       }
     }
     function onBlur() { setTabMenu(null); }
@@ -254,7 +290,7 @@ function TabWorkspaceBar(props) {
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = count - 1;
     else if (event.key === 'Delete' || event.key === 'Backspace') {
-      if (id !== CONVERSATION) { event.preventDefault(); runtime.closeTab(id); }
+      if (id !== CONVERSATION) { event.preventDefault(); closeTabWithFocus(id); }
       return;
     } else return;
     event.preventDefault();
@@ -315,9 +351,17 @@ function TabWorkspaceBar(props) {
       onContextMenu: function (event) {
         event.preventDefault();
         setPickerOpen(false);
+        let x = event.clientX;
+        let y = event.clientY;
+        // Keyboard invocation has no pointer coordinates; anchor it to the tab.
+        if (event.button !== 2 && x === 0 && y === 0) {
+          const rect = event.currentTarget.getBoundingClientRect();
+          x = rect.left + 8;
+          y = rect.bottom + 4;
+        }
         const maxX = Math.max(8, window.innerWidth - 232);
         const maxY = Math.max(8, window.innerHeight - 188);
-        setTabMenu({ id: id, x: Math.max(8, Math.min(event.clientX, maxX)), y: Math.max(8, Math.min(event.clientY, maxY)) });
+        setTabMenu({ id: id, x: Math.max(8, Math.min(x, maxX)), y: Math.max(8, Math.min(y, maxY)) });
       },
       onDragStart: function (event) {
         if (pinned) { event.preventDefault(); return; }
@@ -358,7 +402,7 @@ function TabWorkspaceBar(props) {
         title: label,
         onClick: function () { if (!isActive) runtime.chooseTab(id); },
         onKeyDown: function (event) { onTabKeyDown(event, id); },
-        onAuxClick: function (event) { if (event.button === 1 && !pinned) { event.preventDefault(); runtime.closeTab(id); } }
+        onAuxClick: function (event) { if (event.button === 1 && !pinned) { event.preventDefault(); closeTabWithFocus(id); } }
       },
         h('span', { className: 'dsh-tabw-icon', 'aria-hidden': 'true' },
           pinned ? h(ChatIcon, null) : renderIcon(meta.icon, label, isActive, 14)),
@@ -368,7 +412,7 @@ function TabWorkspaceBar(props) {
         type: 'button', className: 'dsh-tabw-close', tabIndex: isActive ? 0 : -1,
         'aria-label': t('closeTab') + ': ' + label,
         title: t('closeTab'),
-        onClick: function (event) { event.stopPropagation(); runtime.closeTab(id); }
+        onClick: function (event) { event.stopPropagation(); closeTabWithFocus(id); }
       }, h(CloseIcon, null))
     );
   });
@@ -419,7 +463,7 @@ function TabWorkspaceBar(props) {
       'data-dsh-tabw-action': item.key,
       onClick: function () {
         setTabMenu(null);
-        item.run();
+        runAndFocus(item.run);
       }
     }, item.label);
   })) : null;

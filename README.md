@@ -13,8 +13,8 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 
 ## Status
 
-- **v0.2.1 — public preview** (December 2026).
-- Verified on DSH Desktop **0.3.0-rc.4** on macOS. Windows, Linux and plain Web were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
+- **v0.2.2 — public preview** (December 2026).
+- Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline) and DSH Web 0.3.0-rc.4 in Chromium on macOS (0.2 pointer interactions and persistence). Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace`. You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -62,7 +62,7 @@ After installation, the tab strip appears above the main content area. No extra 
 
 - Click **GitHub**, **WeKnora**, **Plugins**, or any other global left-sidebar menu: its tab appears in the strip.
 - Use the strip to switch between panels. Middle-click a closable tab (or press Delete while its tab button is focused) to close it.
-- Use **+** to choose another panel from the picker. Pickers show a check-style state for panels that already have a tab; choosing one simply switches to it.
+- Use **+** to choose another panel from the picker. Pickers show an “Open” marker for panels that already have a tab; choosing one simply switches to it.
 - Open tabs and the last active tab survive a DSH restart. Tabs whose panel is no longer registered are removed after startup.
 
 ## How it works
@@ -78,8 +78,9 @@ After installation, the tab strip appears above the main content area. No extra 
 
 | Surface | Status |
 |---|---|
-| DSH Desktop 0.3.0-rc.4, macOS | Verified: sidebar menu → tab, switch, close, + picker, restart persistence |
-| DSH Web, Windows Desktop, Linux Desktop | Not tested yet |
+| DSH Desktop 0.3.0-rc.4, macOS | Verified core baseline: sidebar menu → tab, switch, close, + picker, restart persistence; 0.2.2 automated gate passes |
+| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 automated gate passes |
+| Windows/Linux Desktop; other DSH Web browsers and OSes | Not tested yet |
 | Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
 
 The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`). A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.

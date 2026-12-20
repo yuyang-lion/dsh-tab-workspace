@@ -10,6 +10,7 @@ This roadmap is directional, not a promise of dates. Priorities change with beta
 - Tab context menu: Close, Close others, Close to the right, Reopen closed tab.
 - Reopen closed tab from the context menu and `+` picker (in-memory, up to 25 entries).
 - Patch 0.2.1 publishes the package on npm through GitHub Actions Trusted Publishing with provenance.
+- Patch 0.2.2 hardens the runtime tab bound, closed-tab history, and keyboard focus handoff, backed by real React/jsdom UI tests.
 
 ## 0.1.0 — public preview
 

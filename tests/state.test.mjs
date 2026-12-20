@@ -51,6 +51,21 @@ test('openPanel appends each panel once and ignores the pinned/invalid ids', () 
   assert.equal(openPanel(added, ''), added);
 });
 
+test('openPanel bounds runtime growth by evicting the oldest closable panel', () => {
+  let tabs = [CONVERSATION];
+  for (let i = 1; i < MAX_TABS; i += 1) tabs = openPanel(tabs, 'panel-' + i);
+  assert.equal(tabs.length, MAX_TABS);
+  const before = tabs;
+  const next = openPanel(tabs, 'newest');
+  assert.equal(next.length, MAX_TABS);
+  assert.equal(next[0], CONVERSATION);
+  assert.equal(next.includes('panel-1'), false, 'oldest panel is evicted');
+  assert.equal(next.includes('newest'), true, 'newly selected panel stays represented');
+  assert.deepEqual(tabs, before, 'input array is not mutated');
+  assert.deepEqual(openPanel([CONVERSATION, 'alpha', 'beta'], 'gamma', 3), [CONVERSATION, 'beta', 'gamma']);
+  assert.deepEqual(openPanel([CONVERSATION, 'alpha'], 'beta', 2), [CONVERSATION, 'beta']);
+});
+
 test('closePanel removes inactive tabs without changing the selection', () => {
   const result = closePanel([CONVERSATION, 'alpha', 'beta'], 'alpha', 'beta');
   assert.deepEqual(result, { tabs: [CONVERSATION, 'alpha'], active: 'alpha', select: null });
