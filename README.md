@@ -14,8 +14,8 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 ## Status
 
 - **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
-- Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests) and loaded in a fresh isolated DSH Web profile from the local build. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
-- The public package is published on npm as `dsh-tab-workspace`. You can also install from GitHub source as shown below.
+- Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests), is published on npm as `latest` with SLSA provenance, and was installed by exact version in a fresh isolated DSH Web profile where the tab bar loaded in Chromium. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
+- The public package is published on npm as `dsh-tab-workspace` (current `latest`: 0.3.0). You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Product design
@@ -92,7 +92,7 @@ After installation, the tab strip appears above the main content area. No extra 
 | Surface | Status |
 |---|---|
 | DSH Desktop 0.3.0-rc.4, macOS | Verified 0.1 core baseline: sidebar menu → tab, switch, close, + picker, restart persistence; 0.2.2 and 0.3.0 automated gates pass (native Desktop not re-run for these versions) |
-| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass; 0.3.0 loaded from the linked local build in a fresh isolated profile. Running-state changes were exercised in jsdom, not yet visually in a live running turn |
+| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass; npm 0.3.0 installed by exact version in a fresh isolated profile (installed client hash matched the repository artifact) and its tab bar loaded in Chromium. Running-state changes were exercised in jsdom, not yet visually in a live running turn |
 | Windows/Linux Desktop; other DSH Web browsers and OSes | Not tested yet |
 | Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
 

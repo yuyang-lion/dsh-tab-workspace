@@ -14,8 +14,8 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），并在全新隔离的 DSH Web profile 中加载了本地构建。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
-- 正式包 `dsh-tab-workspace` 已发布到 npm；也可按下面的 GitHub 源码方式安装。
+- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
+- 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## 产品设计
@@ -92,7 +92,7 @@ npm run build
 | 环境 | 状态 |
 |---|---|
 | macOS 桌面版 DSH 0.3.0-rc.4 | 已验证 0.1 核心基线：左侧菜单开标签、切换、关闭、+ 选择、重启恢复；0.2.2 与 0.3.0 自动化门禁通过（这两个版本未在原生 Desktop 重新手测） |
-| macOS DSH Web 0.3.0-rc.4（Chromium） | 已在 npm 0.2.1 验证：侧栏开标签、拖拽排序及刷新持久化、右键关闭、+ 重新打开；0.2.2 全新 profile 安装与界面加载通过；0.3.0 在全新隔离 profile 中加载本地 link 构建。运行状态切换用 jsdom 覆盖，尚未在真实进行中的回合里做视觉验收 |
+| macOS DSH Web 0.3.0-rc.4（Chromium） | 已在 npm 0.2.1 验证：侧栏开标签、拖拽排序及刷新持久化、右键关闭、+ 重新打开；0.2.2 全新 profile 安装与界面加载通过；npm 0.3.0 在全新隔离 profile 中按精确版本安装（安装产物哈希与仓库构建一致），标签栏在 Chromium 中加载成功。运行状态切换用 jsdom 覆盖，尚未在真实进行中的回合里做视觉验收 |
 | Windows/Linux 桌面版；其他 DSH Web 浏览器与系统 | 尚未测试 |
 | 其他 DSH 版本 | 尚未测试；manifest 声明 `engines.dsh: ^0.3.0-rc.4` |
 
