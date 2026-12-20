@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Content tab workspace",
-    "description": "Browser-style tabs for DeepSeek Harness global panels: open left-sidebar panels as tabs, switch or close them, add others from a + picker, use the keyboard, and keep open tabs across restarts."
+    "description": "Browser-style tabs for DeepSeek Harness global panels: open left-sidebar panels as tabs, switch or close them, add others from a + picker, use the keyboard, keep open tabs across restarts, and show a spinning indicator on Chat while the current conversation or its subagents are running."
   }
 }

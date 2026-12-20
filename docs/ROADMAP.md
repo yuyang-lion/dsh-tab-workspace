@@ -2,7 +2,12 @@
 
 This roadmap is directional, not a promise of dates. Priorities change with beta feedback.
 
-## 0.2.x — tab management (current)
+## 0.3.x — activity visibility (current)
+
+- 0.3.0 adds an animated running indicator to the pinned Chat tab while the current conversation or a reachable subagent in its session tree is running. It derives only from DSH session status, hides on completion/stop, keeps working when Chat is in the background, exposes `aria-busy`/localized status, and respects reduced motion.
+- Follow-up from 0.3.0 review: fix keyboard focus after choosing a `+` picker row or Reopen, and consider a Figma state for the running ring.
+
+## 0.2.x — tab management
 
 - Hardened prototype: modular source, generated client bundle, tests and CI.
 - Core tabs, pinned Chat, `+` picker, keyboard, persistence/restore, layout resilience.
@@ -28,10 +33,11 @@ Exit criteria:
 
 ## 1.x and beyond — research items
 
-These need a product decision and possibly DSH upstream work; they are not in 0.2.0:
+These need a product decision and possibly DSH upstream work; they are not in the 0.3.x line:
 
 - **Per-session tabs**: multiple conversations as tabs. Needs a different main-panel mount model than DSH's single conversation main slot.
 - **Multiple instances per panel**: currently blocked by the keyed `main` slot being single per key.
 - **True keep-alive tabs**: arbitrary panels staying mounted while hidden. Today retention is owned by each panel/plugin.
 - Broader DSH surface verification: DSH Web, Windows/Linux Desktop, latest stable DSH.
 - Optional accessibility refinements from real screen-reader testing.
+- If DSH later exposes generic activity for third-party global panels, extend the Chat-only indicator to those authoritative signals; do not infer from text or DOM polling.

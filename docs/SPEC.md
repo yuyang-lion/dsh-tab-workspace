@@ -2,11 +2,11 @@
 
 | 项目 | 内容 |
 |---|---|
-| 规范版本 | 对齐已发布的 **v0.2.2**（2026-12-20） |
+| 规范版本 | 对齐已发布的 **v0.3.0**（2026-12-20） |
 | 状态 | 已实现行为的工程契约；用于开发、测试、设计验收和下一轮迭代 |
 | 产品背景 | 见 [PRD.md](./PRD.md) |
 | 视觉/交互设计来源 | [Figma · DSH Tab Workspace · 多标签工作区设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)，设计快照 v0.2.0 · 2026.12 |
-| 代码基数 | `package.json` v0.2.2；`src/` + 生成的 `client.js` |
+| 代码基数 | `package.json` v0.3.0；`src/` + 生成的 `client.js` |
 | 配套验证 | [VERIFICATION.md](./VERIFICATION.md) · [COMPATIBILITY.md](./COMPATIBILITY.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
 本文用 **MUST / SHOULD / MAY** 描述契约。所有数值为当前实现值；若未来有意改变，须同步更新本文件、对应测试与 [Figma 设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)。
@@ -23,8 +23,10 @@
 | live main | 当前 `ctx.slots.entriesOfSlot('main')` 中 `options.key` 为字符串的集合。 |
 | 目录 / catalog | 可显示标签与 `+` 选择器的元数据投影，来自 main + `sidebar.panellist` 槽位。 |
 | 关闭历史 / closedStack | 仅当前运行内存的 LIFO id 列表，最多 25 项，不持久化。 |
+| 运行中 / running | DSH 客户端状态 `SessionStatus.running === true`，或未知状态时会话摘要 `running === true`；不是未读、失败或待用户交互的同义词。 |
+| 当前会话 | `sessions.list` 中 `retainedBy.mainView > 0` 的会话；固定 Chat 标签跟随它。 |
 
-客户端插件边界：只注册一个 `shell.overlay` 组件，不注册 main 面板、Host 工具、会话事件；React 由宿主模块表提供。
+客户端插件边界：只注册一个 `shell.overlay` 组件，不注册 main 面板、Host 工具、会话事件；React 由宿主模块表提供。Client `inject` 为 `slots、locale、layout、sessions、uiSession、uiSession.sessionStatus`；只读取宿主已有的运行事实，不由文本/定时器推断。
 
 ## 2. 状态模型与存储契约
 
@@ -37,7 +39,8 @@
 | `MAX_TABS` | 40（**包含 Chat**，即最多 39 个面板标签） |
 | `GRACE_MS` | 2500 ms；启动时等待迟到插件注册/恢复的宽限期 |
 | 最大关闭历史 | 25 个不同面板 id（LIFO） |
-| React snapshot | `{ tabs: readonly string[], active: string, revision: number }`，冻结对象，每次 emit 替换 |
+| React snapshot | `{ tabs: readonly string[], active: string, revision: number }`，冻结对象，每次 emit 替换；活动变化也递增 revision（tabs/active 引用内容可不变） |
+| 标签活动查询 | `runtime.isTabRunning(id): boolean`；当前仅 `id === 'conversation'` 可能为 true，不在持久化数据中 |
 | 持久化形状 | `{ "tabs": string[], "active": string }` |
 
 不变量：
@@ -106,7 +109,8 @@
 | `reopenClosedTab()` | 历史有 live 可恢复项 | LIFO 恢复，追加末尾并 active=id；持久化/emit/chooseTab；无可用返回 false。 |
 | `hasClosedTab()` | 只读 | 是否存在 live 且未打开的历史项；驱动上下文菜单和 `+`。 |
 | `getCatalog()` | 每次调用重新计算 | 返回 `{ metadata: Map<id,{label,icon}>, panelMetadata: [{id,label,icon,order,sequence}] }`。 |
-| `subscribe(fn)` / `getSnapshot()` | `useSyncExternalStore` 接口 | 订阅 emit 通知；返回冻结 snapshot。 |
+| `subscribe(fn)` / `getSnapshot()` | `useSyncExternalStore` 接口 | 订阅 emit 通知；返回冻结 snapshot。活动变化也会 emit。 |
+| `isTabRunning(id)` | 只读 | 当前是否为 Chat 且当前会话树在运行；见 §3.1。 |
 
 `closePanel(tabs, active, id)` 的纯规则：
 
@@ -116,6 +120,24 @@
 ```
 
 即 `[Chat,A,B,C]` 关 B → C；关 C → B；只剩面板项被关 → Chat。关闭非活动项不调用 selectPanel。
+
+### 3.1 运行状态与 `isTabRunning(id)`（v0.3.0 起）
+
+数据源（均为 DSH 0.3.0-rc.4 的 Client 服务）：
+
+- `ctx.sessions.list`：`getSnapshot()` 提供 `{ ids, byId, projectionsBySession, … }`；在 `byId` 中找 `retainedBy.mainView > 0` 的行得到当前会话。当前会话为空 → 隐藏。
+- `ctx.uiSession.sessionStatus`：`getSnapshot()` 是 `ReadonlyMap<sessionId, SessionStatus>`；每个状态含 `running: boolean | undefined`、`pendingInteraction`、`completionUnread`、`completionFailed`。
+- 当前会话及子项状态的 `running` 值按 `SessionStatus.running ?? summary.running === true` 解析（仅 undefined 时用摘要回退；显式 `false` 覆盖过期摘要 `true`）。值为 undefined/缺失按 false。
+- 子智能体：对当前会话的 `sessions.list.getSnapshot().projectionsBySession[parentId].values.subagentCatalog` 做前序递归遍历（与 DSH 原生 `subagentActivities` 的树范围一致），维护含当前根 id 的 `visited` 集合防环。对每个未访问条目：`mode === 'external'` 的外部别名不触发、也不向下递归；其他条目用同样的 running 规则；若摘要 `formatStatus === 'migration-required'` 或该子项的 `projectionsBySession[id].state === 'migration-required'`，不在该分支向下递归。当前会话本体或任一可到达的内部后代运行 → true；不统计其他会话。
+- **冷加载边界**：DSH 的 `UiSessionStatus.reconcileStatus` 只用 `list.ids` 建立 running 初值，并明确说明 catalog/retained fallback 子项行不建立 Host running 状态；子项摘要的 running 可能由未保留 scope 合成 false。当前主会话有可靠 list/status 基线；若刷新后只有某个未保留的子项仍在跑、且 Host 尚未发送其 running 状态事件，指示可能暂不显示，直到状态事件/重新同步到达。本实现与 DSH 原生子智能体列表使用相同优先级，不自行猜测或 DOM 轮询弥补该宿主边界。
+- `pendingInteraction`、`completionUnread`、`completionFailed`、历史完成轮次、已停止状态本身都不触发旋转；只有 running true 触发。未知/缺服务/读取异常安全回退 false。
+
+运行时行为：
+
+1. 构造时读初始值；`start()` 订阅 `sessions.list` 与 `uiSession.sessionStatus`，立即重算并在变化时 emit。`stop()` 退订、清私有标志；卸载后状态事件不再 emit。
+2. `isTabRunning(id)` 仅对 `conversation` 返回内部布尔值；其他 panel id 始终 false。DSH 当前只对会话暴露 running；不臆测第三方全局面板内部任务。
+3. 只有活动布尔值改变才 emit/revision+1；tabs、active、关闭栈、localStorage 均不变。无新增网络、遥测、Host 调用或存储键。
+4. 当用户切换当前会话、当前会话主任务完成/停止/重新开始、任一可达子智能体开始/结束时，已订阅视图自动重绘；Chat 在后台（其他标签 active）仍显示，因为指示跟随 Chat 所代表的当前会话而非当前活动标签。
 
 ## 4. 目录、排序与本地化
 
@@ -143,7 +165,10 @@ overlay slot
 ├─ .dsh-tabw-bar (fixed, z-index 30, height 36px)
 │  ├─ .dsh-tabw-scroll[role=tablist][aria-label=tabsLabel]
 │  │  └─ .dsh-tabw-tab[data-dsh-tabw-tab=id][role=presentation]
-│  │     ├─ button.dsh-tabw-select[role=tab][aria-selected][tabIndex]
+│  │     ├─ button.dsh-tabw-select[role=tab][aria-selected][aria-busy?][tabIndex]
+│  │     │  ├─ .dsh-tabw-icon → 普通图标 | .dsh-tabw-spinner (Chat running)
+│  │     │  ├─ .dsh-tabw-label
+│  │     │  └─ .dsh-tabw-sr (running 时本地化状态文本)
 │  │     └─ button.dsh-tabw-close (非 Chat)
 │  └─ .dsh-tabw-actions
 │     ├─ button.dsh-tabw-add[aria-haspopup=menu][aria-expanded][aria-controls]
@@ -151,7 +176,8 @@ overlay slot
 └─ .dsh-tabw-contextMenu[role=menu] (open, position fixed, z-index 45)
 ```
 
-- 图标装饰性 `aria-hidden=true`；动态图标由 `IconBoundary` 包裹，错误时渲染通用图标。
+- 图标装饰性 `aria-hidden=true`；动态图标由 `IconBoundary` 包裹，错误时渲染通用图标。运行中 Chat 的 `.dsh-tabw-spinner` 是内联 15×15 SVG（`aria-hidden=true`），状态另由按钮 `aria-busy=true`、title 后缀与 `.dsh-tabw-sr` 表达。
+- 运行中 wrapper 带 `data-running=true`；非运行时不写该属性。它不改变 role/tabindex/aria-selected，也不是第六个互斥视觉选中状态。
 - 顶层由 `SlotBoundary` 守护：意外渲染错误时只隐藏标签栏，不破坏 DSH。
 
 ### 5.2 主内容列占位与定位
@@ -172,19 +198,20 @@ overlay slot
 | bar | height 36px；padding 0 8px（左由测量覆盖为 ≥8px / leading clearance）；背景 `--dsw-alias-bg-base`，文字 `--dsw-alias-label-primary`，下边 `--dsw-alias-border-l2`；固定 z30；`-webkit-app-region: drag`。 |
 | tabs scroller | flex；gap 2px；overflow-x auto / y hidden；scrollbar 隐藏；`-webkit-app-region:no-drag`。 |
 | 标签容器 | height31；min-width96；max-width210；padding 0 6px 0 10px（Chat 右10）；上圆角8；透明1px边框（无下边）；gap2；背景透明；文本13px。 |
-| 文字/图标 | label ellipsis；图标容器16×16（面板图标组件调用14px），Chat 自带 bubble glyph。 |
+| 文字/图标 | label ellipsis；图标容器16×16（面板图标组件调用14px），Chat 自带 bubble glyph。运行中 Chat 在同一 16×16 图标位改为 15×15 SVG 圆环：r=5.25 的 1.5px 低不透明度轨道 + 1.6px 圆头弧段，颜色 `--dsw-alias-border-selected`（fallback #4c8bf5），不额外增宽。 |
+| 运行指示动效 | `.dsh-tabw-spinner`：`transform-origin:50% 50%`，`animation: dsh-tabw-spin 0.85s linear infinite`（旋转到 360°）。只在 running=true 时渲染；完成/停止/未知立即恢复普通 Chat 图标。`prefers-reduced-motion: reduce` 时 animation none（静态环仍表明进行中）。 `title="<label> · 进行中"; aria-busy=true`。 |
 | 关闭按钮 | 20×20；radius6；常态 opacity .65（active .85），hover 1 + hover 背景；内边距0。 |
 | `+` 按钮 | 28×28；radius7；居中；`aria-expanded` 表达开合。 |
 | picker | 绝对定位 top calc(100%+4)，right0；宽280；padding6；radius12；border 1px；max-height `min(440px, calc(100vh - 96px))`；可滚动；阴影 0 12px 32px rgba(0,0,0,.18)+0 2px 6px rgba(0,0,0,.08)。 |
 | picker 标题/提示 | heading 12px/600，hint 11px，menu item padding8，图标16，菜单文字13px。 |
 | 右键菜单 | fixed z45；min-width200；padding6；radius12；border1；title/label 13px；每项 padding8px 10px；white-space nowrap。 |
-| 动效 | 标签 background/color transition 120ms ease；`prefers-reduced-motion: reduce` 时 transition none。 |
+| 动效 | 标签 background/color transition 120ms ease；运行环旋转 0.85s linear infinite；`prefers-reduced-motion: reduce` 时标签 transition none、spinner animation none。 |
 
 主题必须使用 DSH alias token（必要时带约定 fallback），不新增硬编码浅色主题色：`bg-base`、`bg-layer-2`、`label-primary/secondary/tertiary`、`border-l2`、`border-selected`、`interactive-bg-hover/active`。Figma「03 · 组件与基础」中的暖纸色板/字阶是设计基准；运行时值以 DSH 当前主题变量为准。
 
 ### 5.4 标签状态
 
-Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HOVER`、`激活 ACTIVE`、`固定 PINNED`（Chat）、`拖拽中 DRAGGING`；另有插入目标 `before/after`。
+Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HOVER`、`激活 ACTIVE`、`固定 PINNED`（Chat）、`拖拽中 DRAGGING`；另有插入目标 `before/after`。v0.3.0 的运行环是附加的 activity 层，不是新的 ARIA 选中状态：Chat 无论 active、hover 或 inactive 都可在运行中替换图标，完成/停止后立刻消失。
 
 | 状态 | 实现映射 |
 |---|---|
@@ -232,7 +259,7 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 - 若 `hasClosedTab`：顶部先渲染带 ReopenIcon 的「重新打开关闭的标签页」项，后接 separator 与面板行。
 - 无任何面板行时显示「没有可打开的面板 / No panels to open」；`reopenRow` 独立于 empty 文案。
 - 打开后聚焦首个 `.dsh-tabw-menuItem`（有历史时即重开行，否则首面板行）；`↑/↓` 循环、Home/End 首尾；Esc 由 document capture 处理，关闭且焦点回 `+`；`pointerdown` 在 actions 外时关闭。`aria-haspopup=menu`、`aria-expanded`、打开时 `aria-controls=dsh-tabw-picker`。菜单容器 id=`dsh-tabw-picker`、`role=menu`、`aria-label=pickerHeading`。
-- **已知焦点缺口（v0.2.2）**：点击面板行或重开行只 `setPickerOpen(false)` 并触发切换/恢复，没有安排选择后的焦点交接。focus 原在 `role=menuitem` 上，菜单卸载后 `document.activeElement` 通常变为 `document.body`（jsdom 复现）；仅 Esc 路径明确回到 `+`。因此“选择后是否/何时聚焦新 active 标签或回到 `+`”是下一补丁待修项，PRD G5/FR-10 未完全达成。
+- **已知焦点缺口（截至 v0.3.0）**：点击面板行或重开行只 `setPickerOpen(false)` 并触发切换/恢复，没有安排选择后的焦点交接。focus 原在 `role=menuitem` 上，菜单卸载后 `document.activeElement` 通常变为 `document.body`（jsdom 复现）；仅 Esc 路径明确回到 `+`。因此“选择后是否/何时聚焦新 active 标签或回到 `+`”是下一补丁待修项，PRD G5/FR-10 未完全达成。
 
 ### 6.4 拖拽排序
 
@@ -270,20 +297,22 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 | 元素 | 语义 |
 |---|---|
 | 标签滚动区 | `role=tablist` + `aria-label=内容区标签页/Content tabs`。 |
-| 标签选择按钮 | `role=tab`、`aria-selected`、roving `tabIndex`（active0 其他-1）；可见文本图标装饰隐藏。 |
+| 标签选择按钮 | `role=tab`、`aria-selected`、roving `tabIndex`（active0 其他-1）；可见文本图标装饰隐藏；running 时 `aria-busy=true`、title 为 `<label> · 进行中/Running`，非运行时这些状态属性省略。 |
+| 运行状态文本 | running 时 `.dsh-tabw-sr` 提供「进行中/Running」（视觉隐藏但读屏可读），同时 `aria-busy` 表达忙碌；图标本身 `aria-hidden=true`。停止/完成后两者移除。 |
 | 关闭按钮 | 原生 button、`aria-label=关闭标签页: <label>`、`title=关闭标签页`；Chat 不渲染；active 才 tabindex0。 |
 | `+` | 原生 button、`aria-label`/`title`；`aria-haspopup=menu`、`aria-expanded`、`aria-controls`。 |
 | picker | `role=menu` + `aria-label`，项 `role=menuitem`，分隔 `role=separator`；已打开 state 是视觉文字，不作为唯一的 aria 状态。 |
 | context menu | `role=menu` + `aria-label=标签页操作`，项 `role=menuitem`，`data-dsh-tabw-action` 便于稳定测试。 |
 | 焦点样式 | `:focus-visible` outline 2px `border-selected`，标签内 offset -2，close -1，菜单项背景高亮。 |
 
-状态：8 项 React/jsdom 测试守护上述大部分键盘/焦点行为（关闭后交接、Esc 返回、菜单循环）；**未覆盖从 `+` 选择面板/重开后的焦点断点**。仍需真实屏幕阅读器、高对比、触控/缩放的独立人工验收，本规范不声明已取得 WCAG 认证。
+状态：10 项 React/jsdom 测试守护键盘/焦点、运行指示的图标/aria/状态文本/非活动 Chat/完成隐藏、子智能体运行与减少动效 CSS；**未覆盖从 `+` 选择面板/重开后的焦点断点**，也未用真实读屏器读 aria-busy。仍需屏幕阅读器、高对比、触控/缩放的独立人工验收，本规范不声明已取得 WCAG 认证。
 
 ## 8. 错误、安全与隐私
 
 - 订阅 helper 捕获异常并返回 no-op disposer；storage `getItem/setItem` 异常吞掉并保底。
 - `resolveLabel` 对 thunk 求值并捕获抛错；icon boundary 单独兜底；未知面板 id 用 id + 通用图标。
 - 不发起网络请求、无遥测、无新增会话内容/凭据/文件访问；本地只保存 `localStorage['dsh.tabworkspace.v1']` 的 JSON `{ tabs, active }`（面板 id/顺序/活动 id），不保存 URL、会话内容或其他键。
+- 运行指示只读 Client 内存中的 `sessions.list` 与 `uiSession.sessionStatus` 快照（当前会话身份、running 布尔、可达子智能体目录的 id/mode/状态）；不读取消息正文、不写标签存储、不调用 Host 工具，不增加数据面。
 - 安全报告走 [SECURITY.md](../SECURITY.md) 的 GitHub 私密咨询；依赖保持最小化：运行时只有宿主模块表提供的 React；构建使用 esbuild，UI 测试使用 React 18 与 jsdom，都是不进入发布运行包的 devDependencies。
 
 ## 9. 视觉/行为验收清单（可由测试或人工执行）
@@ -301,19 +330,22 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 | AC-09 | 关面板 X 后从 `+` 重开；反复关/手动开 | 最近关先恢复并激活；手动重开清历史；25 栈不被垃圾占满。 | controller |
 | AC-10 | 打开 45 个不同 id；在满额重开 | 内存与存储均40、Chat第一、新 active保留、最旧面板回关闭历史。 | state + controller |
 | AC-11 | 持久化刷新（有 main 注册、宿主启动 Chat） | 打开集合/顺序/上次 active 恢复；不存在项宽限后清理。 | controller + UI-8 + DSH Web 手测 |
-| AC-12 | Node 20/22/24 + CI | 43 项测试通过；`client.js` 与源一致；npm pack dry-run 成功。 | verify/CI |
+| AC-12 | Node 20/22/24 + CI | 49 项测试通过；`client.js` 与源一致；npm pack dry-run 成功。 | verify/CI |
+| AC-13 | 当前会话 running true → false；仅 completionUnread/Failed/pendingInteraction 或 unknown；切到另一 running/idle 会话；父/子 idle 但直接或更深层的可到达子智能体 running→false；external/迁移阻塞分支/环；Chat active/inactive | running true 时仅 Chat 出现 `.dsh-tabw-spinner`/`data-running`/`aria-busy`，后台 Chat 保留；递归后代算运行，external 与带环 catalog 安全忽略，停止/完成/未知/其他会话不转；显式 false 覆盖 stale summary；无持久化或 tab 顺序改动。UI CSS 含 keyframes、无限线性旋转及 reduced-motion animation none。 | controller 运行状态4项 + view UI-running 2项；真实 DSH Web 0.3.0 idle 加载另见 VERIFICATION |
 
-## 10. 设计—实现差异登记（截至 v0.2.2）
+## 10. 设计—实现差异登记（截至 v0.3.0）
 
 > Figma 的交付说明标注的是已实现的 v0.2.0 行为，设计快照日期 2026.12。以下差异不阻止当前发布，但下一轮设计/实现同步时应消除或正式接受。
 
-| 项目 | Figma 标注 / 设计意图 | v0.2.2 实现 | 处置建议 |
+| 项目 | Figma 标注 / 设计意图 | v0.3.0 实现 | 处置建议 |
 |---|---|---|---|
 | 拖拽源透明度 | 45% | CSS `opacity: 0.5`（50%） | 产品/设计确认目标值；若以设计为准可改为 45%，同步快照测试/视觉验收。 |
-| 交付卡片测试数 | 31 tests（13 state +12 controller+4 layout+2 bundle），0.2.0 快照 | 43 tests（新增 8 view、state/controller 增补；UI 用 React/jsdom） | 更新 Figma 交付页数字或注明当前版本以 VERIFICATION.md 为准。 |
-| 设计版本徽章 | v0.2.0 · Public preview | npm latest v0.2.2 | 用版本化说明保持历史稿；设计更新时重发或补变更页。 |
+| 交付卡片测试数 | 31 tests（13 state +12 controller+4 layout+2 bundle），0.2.0 快照 | 49 tests（14 state +19 controller +4 layout +2 bundle +10 view；UI 用 React/jsdom） | 更新 Figma 交付页数字或注明当前版本以 VERIFICATION.md 为准。 |
+| 设计版本徽章 | v0.2.0 · Public preview | npm latest v0.3.0 | 用版本化说明保持历史稿；设计更新时重发或补变更页。 |
 | 键盘 Esc 焦点 | 设计规格要求回触发按钮 | v0.2.0 仅 picker 满足；v0.2.2 起 picker/context 的 Esc 均满足，关闭后的焦点交接补齐 | Escape 路径已对齐，保留自动化回归；选择后的焦点另见下一行。 |
-| `+` 选择后的焦点 | 键盘使用者应能从菜单继续，不无故回到页面起点；PRD G5 “清楚焦点去向” | 选择面板或重开后面板项卸载，未安排 focus，activeElement 回退 `document.body`；关闭/取消/菜单内导航正常 | **v0.2.2 已知缺口**：下一补丁把新 active 标签（或适当回退 `+`）作为焦点目标，并新增 UI 测试。 |
+| `+` 选择后的焦点 | 键盘使用者应能从菜单继续，不无故回到页面起点；PRD G5 “清楚焦点去向” | 选择面板或重开后面板项卸载，未安排 focus，activeElement 回退 `document.body`；关闭/取消/菜单内导航正常 | **截至 v0.3.0 的已知缺口**：下一补丁把新 active 标签（或适当回退 `+`）作为焦点目标，并新增 UI 测试。 |
+| 运行中指示器 | v0.2.0 设计快照不含运行指示 | v0.3.0 新增：当前会话或其目录树中可到达的子智能体 running 时 Chat 图标位旋转/静态环、aria-busy、完成/停止隐藏、后台 Chat 仍显示 | 属设计快照之后的产品增量；PRD G6/FR-15 与 SPEC §3.1/§5/§7 为当前契约，Figma 下次同步补画，不把旧快照当缺漏。 |
+| 第三方全局面板活动 | 无相关设计/宿主信号 | 只有固定 Chat 可运行指示；不推断插件、自动化任务等全局页面内部是否在忙 | DSH 若未来公开通用 panel activity，再单独做适配；当前只显示来自会话状态表的真实事实。 |
 | 容量上限淘汰 | 设计稿未规定 >40 的边界行为 | v0.2.2 运行时执行 40 上限，满额淘汰最旧可关闭面板并入历史 | 视为 v0.2.2 可靠性增量，补进设计/PRD 更新时说明。 |
 | 键盘/触控重排 | 设计稿只展示鼠标拖拽 | 仅 HTML5 drag；无键盘/触屏替代、无边缘自动滚动 | 无障碍与触屏用户尚未获得排序能力；列入后续迭代。 |
 | 多窗口/窗口外持久化 | 设计说明仅当前运行内存与本地存储 | 关闭历史不持久化；多窗口后写覆盖；无 storage 同步 | 保持为公开限制；若需求提升再做状态合并。 |
@@ -324,4 +356,5 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 - 若 DSH 暴露稳定的面板布局/宽度事件，可替代对 `data-global-panel`、grid-column 与 `--dsh-frame-leading-clearance` 的 DOM 适配。
 - 若 DSH keyed main 支持多实例/会话级挂载，才可实现每会话标签与真正 keep-alive；需要独立 PRD/SPEC 修订。
 - 标签 Overflow 菜单/搜索、全局快捷键、键盘与触控重排、可配置持久化关闭历史、`storage` 事件多窗口协商，均为后续研究/体验补强项。
+- 如果 DSH 未来为第三方全局面板提供通用的 activity 状态，可在当前 `isTabRunning(id)` 查询之上扩展；当前不通过 DOM 轮询推断，也不声称已支持。
 - 任何新增功能必须继续保持：零遥测（或单独立项）、DSH 原面板所有权不变、客户端失败软着陆、发版 provenance 可追溯。

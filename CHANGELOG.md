@@ -10,6 +10,14 @@ All notable changes to this project are documented here. The format follows [Kee
 - Compatibility runs against newer DSH releases.
 - Optional tab overflow menu/search and further accessibility testing.
 
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- The pinned Chat tab now shows a rotating accent ring in its icon slot while the current conversation is running, including when Chat is in the background. A running subagent reachable through that conversation’s catalog tree (excluding external aliases and migration-blocked branches, with cycle protection) also keeps the indicator visible; completion, stopping, unread-only reminders and unknown status do not spin.
+- Running status is exposed to assistive technology with `aria-busy`, localized running text and a tooltip. The ring uses DSH theme tokens and becomes a static status glyph under `prefers-reduced-motion`.
+- The client runtime subscribes to DSH `sessions.list` and `uiSession.sessionStatus`; the controller exposes `isTabRunning(id)` and emits when only activity changes. Controller and jsdom/React tests now cover the lifecycle (49 tests total).
+
 ## [0.2.2] - 2026-12-20
 
 ### Added

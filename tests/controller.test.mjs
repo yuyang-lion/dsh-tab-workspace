@@ -85,6 +85,73 @@ function createFakeContext(options = {}) {
   };
 }
 
+function activityRecord(running, extra = {}) {
+  return { running, pendingInteraction: undefined, completionUnread: false, completionFailed: false, ...extra };
+}
+
+function createActivityContext(options = {}) {
+  const fake = createFakeContext(options);
+  let list = options.sessionList ?? {
+    ids: ['main'],
+    byId: { main: { id: 'main', running: options.mainRunning === true, retainedBy: { mainView: 1 } } },
+    projectionsBySession: {}
+  };
+  let statuses = new Map(options.sessionStatuses ?? [['main', activityRecord(options.mainRunning === true)]]);
+  const listListeners = new Set();
+  const statusListeners = new Set();
+  const sessions = {
+    list: {
+      getSnapshot() { return list; },
+      subscribe(listener) { listListeners.add(listener); return function () { listListeners.delete(listener); }; }
+    }
+  };
+  const statusSource = {
+    getSnapshot() { return statuses; },
+    subscribe(listener) { statusListeners.add(listener); return function () { statusListeners.delete(listener); }; }
+  };
+  fake.ctx.sessions = sessions;
+  fake.ctx.uiSession = { sessionStatus: statusSource };
+  fake.ctx.get = function (name) {
+    if (name === 'sessions') return sessions;
+    if (name === 'uiSession.sessionStatus') return statusSource;
+    return undefined;
+  };
+  function notify(set) { for (const listener of Array.from(set)) listener(); }
+  return {
+    ...fake,
+    setStatus(id, running, extra) {
+      const next = new Map(statuses);
+      next.set(id, activityRecord(running, extra));
+      statuses = next;
+      notify(statusListeners);
+    },
+    deleteStatus(id) {
+      const next = new Map(statuses);
+      next.delete(id);
+      statuses = next;
+      notify(statusListeners);
+    },
+    setSummary(id, patch) {
+      const previous = list.byId[id] || { id, retainedBy: {} };
+      list = { ...list, ids: list.ids.includes(id) ? list.ids : [...list.ids, id], byId: { ...list.byId, [id]: { ...previous, ...patch, id } } };
+      notify(listListeners);
+    },
+    setMainView(id) {
+      const byId = {};
+      for (const key of Object.keys(list.byId)) {
+        byId[key] = { ...list.byId[key], retainedBy: { ...list.byId[key].retainedBy, mainView: key === id ? 1 : 0 } };
+      }
+      list = { ...list, byId };
+      notify(listListeners);
+    },
+    setCatalog(parentId, ids) {
+      list = { ...list, projectionsBySession: { ...list.projectionsBySession, [parentId]: { values: { subagentCatalog: ids.map(function (item) { return typeof item === 'string' ? { id: item } : item; }) } } } };
+      notify(listListeners);
+    },
+    activityListenerCounts() { return [listListeners.size, statusListeners.size]; }
+  };
+}
+
 test('restores the saved active panel only after its main slot is registered', () => {
   const storage = createStorage({
     [STORAGE_KEY]: JSON.stringify({ tabs: ['alpha', 'beta'], active: 'beta' })
@@ -372,5 +439,138 @@ test('reopening a closed panel at the tab limit evicts the oldest panel and keep
   assert.equal(runtime.getSnapshot().tabs.length, 40);
   assert.equal(runtime.getSnapshot().tabs.includes('extra'), true);
   assert.equal(runtime.getSnapshot().active, 'extra');
+  runtime.stop();
+});
+
+test('running indicator follows the current session lifecycle and ignores completion-only states', () => {
+  const fake = createActivityContext({ mainRunning: true });
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'initial running snapshot is reflected before start');
+  assert.equal(runtime.isTabRunning('alpha'), false, 'only Chat reports session activity');
+  runtime.start();
+  fake.setSummary('main', { running: false });
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'explicit status true wins over summary false');
+  const initialRevision = runtime.getSnapshot().revision;
+  fake.setStatus('main', false, { pendingInteraction: { kind: 'approval' }, completionUnread: true, completionFailed: true });
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'completed/failed/unread or awaiting state without running hides the spinner');
+  assert.equal(runtime.getSnapshot().revision > initialRevision, true);
+  const stoppedRevision = runtime.getSnapshot().revision;
+  fake.setStatus('main', true, { completionUnread: true, completionFailed: true });
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'running wins regardless of previous unread/error flags');
+  assert.equal(runtime.getSnapshot().revision > stoppedRevision, true);
+  fake.setStatus('main', false);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'completion/stop hides immediately');
+  fake.setStatus('main', undefined);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'unknown status does not spin');
+  fake.setSummary('main', { running: true });
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'summary flag is fallback while status is unknown');
+  fake.setStatus('main', false);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'explicit status false overrides stale summary true');
+  runtime.stop();
+  assert.deepEqual(fake.activityListenerCounts(), [0, 0]);
+  const afterStop = runtime.getSnapshot().revision;
+  fake.setStatus('main', true);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false);
+  assert.equal(runtime.getSnapshot().revision, afterStop, 'detached status updates do not emit');
+});
+
+test('only the current main-view session drives the Chat indicator, not other running sessions', () => {
+  const fake = createActivityContext({
+    sessionList: {
+      ids: ['alpha', 'beta'],
+      byId: {
+        alpha: { id: 'alpha', running: false, retainedBy: { mainView: 1 } },
+        beta: { id: 'beta', running: true, retainedBy: {} }
+      },
+      projectionsBySession: {}
+    },
+    sessionStatuses: new Map([['alpha', activityRecord(false)], ['beta', activityRecord(true)]])
+  });
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
+  runtime.start();
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'background beta is not what Chat shows');
+  fake.setMainView('beta');
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'selecting the running session starts the indicator');
+  fake.setStatus('alpha', true);
+  assert.equal(runtime.isTabRunning(CONVERSATION), true);
+  fake.setMainView('alpha');
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'new current session is running');
+  fake.setStatus('beta', false);
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'background session status does not alter current indicator');
+  fake.setStatus('alpha', false);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false);
+  runtime.stop();
+});
+
+test('a running direct subagent keeps the indicator visible while the parent session is idle', () => {
+  const fake = createActivityContext({
+    sessionList: {
+      ids: ['main'],
+      byId: {
+        main: { id: 'main', running: false, retainedBy: { mainView: 1 } },
+        child: { id: 'child', running: true, retainedBy: {} }
+      },
+      projectionsBySession: {}
+    },
+    sessionStatuses: new Map([['main', activityRecord(false)], ['child', activityRecord(true)]])
+  });
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
+  runtime.start();
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'unrelated running child is ignored before it belongs to the current session');
+  fake.setCatalog('main', ['child']);
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'direct subagent of current main session counts as in progress');
+  fake.setStatus('child', false);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'explicit child stop hides even if summary is stale');
+  fake.deleteStatus('child');
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'child summary running is fallback when status is unknown');
+  fake.setSummary('child', { running: false });
+  assert.equal(runtime.isTabRunning(CONVERSATION), false);
+  fake.setCatalog('main', []);
+  fake.setStatus('child', true);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'child no longer in current session catalog is ignored');
+  runtime.stop();
+});
+
+test('running indicator follows reachable subagent descendants, excluding external and cyclic branches', () => {
+  const fake = createActivityContext({
+    sessionList: {
+      ids: ['main'],
+      byId: {
+        main: { id: 'main', running: false, retainedBy: { mainView: 1 } },
+        child: { id: 'child', running: false, retainedBy: {} },
+        grandchild: { id: 'grandchild', running: true, retainedBy: {} },
+        external: { id: 'external', running: true, retainedBy: {} }
+      },
+      projectionsBySession: {}
+    },
+    sessionStatuses: new Map([
+      ['main', activityRecord(false)],
+      ['child', activityRecord(false)],
+      ['grandchild', activityRecord(true)],
+      ['external', activityRecord(true)]
+    ])
+  });
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
+  runtime.start();
+  fake.setCatalog('main', ['child']);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'idle parent and directly linked child are not running');
+  fake.setCatalog('child', ['grandchild']);
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'running grandchild of current session counts');
+  fake.setStatus('grandchild', false);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'all descendants stopped hides the indicator');
+  fake.setStatus('child', true);
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'intermediate child running also counts');
+  fake.setStatus('child', false);
+  fake.setStatus('grandchild', true);
+  fake.setCatalog('main', [{ id: 'external', mode: 'external' }, { id: 'child' }]);
+  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'mixed catalog still reaches the internal running descendant');
+  fake.setCatalog('main', [{ id: 'external', mode: 'external' }]);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'external entries are static aliases and are ignored even when a summary reports running');
+  fake.setStatus('external', false);
+  fake.setStatus('grandchild', false);
+  fake.setCatalog('main', ['child']);
+  fake.setCatalog('child', ['grandchild', 'main']);
+  fake.setCatalog('grandchild', ['child']);
+  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'cyclic idle catalogs terminate with hidden indicator');
   runtime.stop();
 });

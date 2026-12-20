@@ -13,6 +13,7 @@ export const zh = {
   closeOthers: '关闭其他标签页',
   closeRight: '关闭右侧标签页',
   reopenClosed: '重新打开关闭的标签页',
+  running: '进行中',
   tabMenuLabel: '标签页操作'
 };
 
@@ -28,5 +29,6 @@ export const en = {
   closeOthers: 'Close other tabs',
   closeRight: 'Close tabs to the right',
   reopenClosed: 'Reopen closed tab',
+  running: 'Running',
   tabMenuLabel: 'Tab actions'
 };

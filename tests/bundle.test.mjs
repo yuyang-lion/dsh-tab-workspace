@@ -33,7 +33,7 @@ test('built client registers a module-table factory under the public package nam
     throw new Error('unexpected external import: ' + id);
   });
   assert.equal(typeof plugin.apply, 'function');
-  assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout']);
+  assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus']);
 });
 
 test('apply contributes exactly one locale dictionary and one shell.overlay bar entry', () => {

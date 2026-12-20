@@ -3,14 +3,14 @@
  *
  * DSH loads this file through the Web client module table. Its build wrapper
  * registers the factory below under the package name; the exported Cordis
- * plugin body injects the layout, slot and locale services and contributes one
- * always-mounted overlay entry.
+ * plugin body injects layout, slot, locale, session catalog and session-status
+ * services and contributes one always-mounted overlay entry.
  */
 import { createTabWorkspaceRuntime } from './controller.js';
 import { NS, zh, en } from './i18n.js';
 import { TabWorkspaceSlot } from './view.js';
 
-export const inject = ['slots', 'locale', 'layout'];
+export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus'];
 
 /** @param {any} ctx */
 export function apply(ctx) {

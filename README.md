@@ -13,8 +13,8 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 
 ## Status
 
-- **v0.2.2 — public preview** (December 2026).
-- Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install and UI load. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
+- **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
+- Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests) and loaded in a fresh isolated DSH Web profile from the local build. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace`. You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -35,6 +35,7 @@ The why and what live in the [PRD](docs/PRD.md); state machines, storage limits,
 - **Open from the sidebar** — clicking a global left-sidebar menu opens it as a tab if needed and activates it. Re-clicking an open menu just activates its existing tab.
 - **Switch, close, stay oriented** — click any tab to switch. `×` closes it. Closing the active tab moves to its right neighbour, then its left, then the pinned Chat tab.
 - **Pinned Chat tab** — the first tab is always Chat and follows the currently selected session.
+- **Running indicator** — while the current conversation or a subagent in its reachable session tree is running, Chat’s icon becomes a rotating accent ring, even when Chat is in the background. It disappears when work completes or stops; unread/failed reminders alone and other background sessions do not trigger it. The ring respects reduced motion and exposes its status through `aria-busy` and localized text. Other global panels expose no DSH activity state and receive no inferred spinner.
 - **+ new-tab picker** — opens a menu of the available left-sidebar panels with their original icons and an “Open” marker for already open panels. Choose one to add or focus it.
 - **Drag to reorder** — drag a panel tab onto another tab; an insertion line shows whether it will land before or after it. The pinned Chat tab stays first and the new order is persisted.
 - **Tab actions** — right-click a tab for Close, Close other tabs, Close tabs to the right, and Reopen closed tab when available. Only actions that apply to that tab are shown.
@@ -90,25 +91,26 @@ After installation, the tab strip appears above the main content area. No extra 
 
 | Surface | Status |
 |---|---|
-| DSH Desktop 0.3.0-rc.4, macOS | Verified core baseline: sidebar menu → tab, switch, close, + picker, restart persistence; 0.2.2 automated gate passes |
-| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass |
+| DSH Desktop 0.3.0-rc.4, macOS | Verified 0.1 core baseline: sidebar menu → tab, switch, close, + picker, restart persistence; 0.2.2 and 0.3.0 automated gates pass (native Desktop not re-run for these versions) |
+| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass; 0.3.0 loaded from the linked local build in a fresh isolated profile. Running-state changes were exercised in jsdom, not yet visually in a live running turn |
 | Windows/Linux Desktop; other DSH Web browsers and OSes | Not tested yet |
 | Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
 
-The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`). A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
+The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`, `ctx.sessions.list`, `ctx.uiSession.sessionStatus`). A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
 
 ## Data and privacy
 
 - No network requests, analytics, or telemetry.
 - No access to conversation content, credentials, or files is added by this plugin.
 - Local state: `dsh.tabworkspace.v1` in the DSH Web origin's `localStorage` (tab ids, order, active id). Clear it to reset the tab strip.
+- The running ring reads DSH’s in-memory session `running` facts and the current session’s subagent catalog. Activity is not persisted, and no message content is read for it.
 - Icons are rendered from already-installed DSH plugins; each icon is guarded by an error boundary.
 - Report security issues privately — see [SECURITY.md](SECURITY.md).
 
 ## Known limitations
 
 - **One tab per global panel.** DSH's keyed `main` slot is single-instance; two tabs for the same panel are not supported.
-- **Chat is one pinned tab** following the current session. This is not a per-session tab manager.
+- **Chat is one pinned tab** following the current session. This is not a per-session tab manager. The running indicator covers only the current conversation and reachable subagents in its catalog tree; it does not infer activity inside arbitrary third-party global panels. DSH’s status table reliably baselines the main session; after a cold reload a child-only run can stay unmarked until DSH sends its status event, since catalog fallback rows do not establish Host running state.
 - DSH's native main-panel mount is still used for switching. Whether a panel keeps its internal state while hidden depends on that panel; some built-in pages may remount. Plugins that use their own persistent guest layer keep working as before.
 - No tab groups, extra tab pinning beyond the pinned Chat tab, or cross-window dragging. Reopen history is in memory for the current runtime and is capped at 25 entries.
 - Multiple DSH windows using the same profile read the same persisted tab list; changes are not live-synchronised between windows (last write wins).

@@ -4,8 +4,8 @@ Latest verification date: 2026-12-20.
 
 | DSH version | Surface | Status | Notes |
 |---|---|---|---|
-| 0.3.0-rc.4 | DSH Desktop, macOS | **Verified (0.1.0 baseline; 0.2.2 automated gate)** | Manual 0.1 smoke on the live Desktop app plus automated state/controller/UI coverage for 0.2.2. The 0.2 pointer checks below were run in DSH Web, not repeated in the native Desktop window. |
-| 0.3.0-rc.4 | DSH Web, Chromium on macOS | **Verified (0.2.1 pointer smoke; 0.2.2 clean install + automated gate)** | Disposable fresh Web profile installed from npm as `dsh-tab-workspace@0.2.1`: sidebar opened 插件 and 自动化任务 tabs, `+` reopened a closed tab, dragging 自动化任务 onto 插件 reordered the tabs, the active tab stayed selected, and reload restored the order and active tab; right-clicking the inactive 插件 tab showed only applicable actions and closed it. A second brand-new profile installed 0.2.2 by name, matched registry integrity, and loaded the plugin/tab picker in Chromium. See [VERIFICATION.md](VERIFICATION.md) |
+| 0.3.0-rc.4 | DSH Desktop, macOS | **Verified (0.1.0 baseline; 0.2.2–0.3.0 automated gates)** | Manual 0.1 smoke on the live Desktop app plus automated state/controller/UI coverage through 0.3.0. The 0.2 pointer checks and 0.3.0 real Web load were run in DSH Web; native Desktop was not re-run for these versions. |
+| 0.3.0-rc.4 | DSH Web, Chromium on macOS | **Verified (0.2.1 pointer smoke; 0.2.2 clean install + automated gate; 0.3.0 isolated local-build load)** | Disposable fresh Web profile installed from npm as `dsh-tab-workspace@0.2.1`: sidebar opened 插件 and 自动化任务 tabs, `+` reopened a closed tab, dragging 自动化任务 onto 插件 reordered the tabs, the active tab stayed selected, and reload restored the order and active tab; right-clicking the inactive 插件 tab showed only applicable actions and closed it. A second brand-new profile installed 0.2.2 by name, matched registry integrity, and loaded the plugin/tab picker in Chromium. A third isolated profile linked to the local 0.3.0 build started in the packaged Web host and its tab strip mounted with the new session-status injections; the idle indicator was normal. See [VERIFICATION.md](VERIFICATION.md) |
 | 0.3.0-rc.4 | DSH Web, other browsers/OS; Windows/Linux Desktop | Not tested | Engine range is not widened by this run |
 | Other releases | All | Not claimed | `engines.dsh` is `^0.3.0-rc.4` |
 
@@ -18,6 +18,8 @@ Latest verification date: 2026-12-20.
 | `ctx.slots.subscribe('main' \| 'sidebar.panellist', …)` | Refresh metadata and prune unregistered tabs |
 | `ctx.layout.panelInfo.getSnapshot().activePanelId` / `.subscribe(…)` | Mirror DSH selection into tabs |
 | `ctx.layout.selectPanel(id)` (or `null` for Chat) | Switch panels from tabs and picker |
+| `ctx.sessions.list` snapshot/subscribe: `byId[id].retainedBy.mainView`, row `running`, `projectionsBySession[id].values.subagentCatalog` | Identify the current main-view session, use row running as fallback, find catalog entries and their mode/state for recursive descendant activity |
+| `ctx.uiSession.sessionStatus.getSnapshot()/subscribe()` (`SessionStatus.running`) | Running/stopped facts from Host status events and main-session list baselines; descendant status uses the same fallback as DSH’s catalog. Catalog/fallback rows do not establish Host running state, so a cold-reload child-only baseline can lag until an event arrives. Completion-only fields are ignored. |
 | `ctx.locale.register` / `ctx.locale.subscribe` | Localized strip labels |
 | DOM markers `[data-shell-overlay]`, `[data-global-panel]`, `[data-sidebar-collapsed]` and CSS variable `--dsh-frame-leading-clearance` | Layout anchoring and window-control clearance |
 | DSH CSS tokens `--dsw-alias-*` | Theme integration |

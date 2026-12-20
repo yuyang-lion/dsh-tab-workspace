@@ -6,16 +6,16 @@ DSH Tab Workspace is a **client-only DSH Web UI plugin**. It contributes one ent
 
 | File | Responsibility |
 |---|---|
-| `src/index.js` | DSH plugin entry: declares `inject = ['slots', 'locale', 'layout']`, registers locale dictionaries, starts the runtime, contributes the overlay slot entry. |
-| `src/controller.js` | Runtime state: mirrors `layout.panelInfo` into `{ tabs, active }`, persists changes, wires/unwires subscriptions, restores the active tab, prunes unregistered panels, builds the panel catalog. |
+| `src/index.js` | DSH plugin entry: declares `inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus']`, registers locale dictionaries, starts the runtime, contributes the overlay slot entry. |
+| `src/controller.js` | Runtime state: mirrors `layout.panelInfo` into `{ tabs, active }`, persists changes, wires/unwires subscriptions, restores the active tab, prunes unregistered panels, builds the panel catalog, and derives current-session/subagent activity for `isTabRunning(id)`. |
 | `src/state.js` | Pure, DOM-free helpers: normalization, storage parsing/serialization, open/close/prune/restore transitions, safe label resolution. |
-| `src/view.js` | React tab strip, pinned Chat tab, `+` picker, keyboard handling, focus/escape handling, error boundaries, geometry effect. |
+| `src/view.js` | React tab strip, pinned Chat tab (normal Chat glyph or animated running ring), `+` picker, keyboard handling, focus/escape handling, error boundaries, geometry effect. |
 | `src/layout.js` | Defensive discovery of DSH's main content column inside the root grid. |
 | `src/i18n.js` | Locale namespace `tabWorkspace` with `zh` and `en` strings. |
 | `src/styles.css` | Component styles using DSH alias tokens only. Imported as text by the build. |
 | `scripts/build.mjs` | esbuild bundle → `client.js` in DSH `window.__ModuleLoader__.load({ id, factory })` form. |
 | `scripts/check.mjs` | Repository/release readiness assertions. |
-| `tests/` | `node:test` tests for state helpers, controller integration with a fake DSH context, and the built bundle shape. |
+| `tests/` | `node:test` tests for state helpers, controller integration (including session/subagent activity), layout, the built bundle shape, and the built React UI under jsdom. |
 
 `client.js` at the repository root is generated and committed because DSH and npm installs consume that artifact directly. Edit `src/` instead.
 
@@ -49,8 +49,25 @@ On `start()` the controller subscribes to:
 - `ctx.slots.subscribe('main', …)` → re-evaluate available panels and retry pending restore
 - `ctx.slots.subscribe('sidebar.panellist', …)` → refresh tab/picker metadata
 - `ctx.locale.subscribe(…)` → refresh translated labels
+- `ctx.sessions.list.subscribe(…)` → current main-view session or subagent-catalog changes re-evaluate activity
+- `ctx.uiSession.sessionStatus.subscribe(…)` → session `running` changes re-evaluate activity
 
 `ctx.effect(() => runtime.start())` owns the cleanup: all subscriptions, the grace timer, and the restore candidate are cleared on plugin unload or HMR.
+
+## Running indicator (0.3.0)
+
+DSH owns execution facts; Tab Workspace does not infer them from conversation text, timers, or DOM activity. The client injects the session catalog (`sessions`) and status table (`uiSession.sessionStatus`) alongside its existing layout dependencies.
+
+1. `sessions.list.getSnapshot()` exposes session rows. The current main-view session is the row whose `retainedBy.mainView > 0`, the same identity rule DSH's session-status UI uses. The pinned Chat tab follows this session.
+2. `uiSession.sessionStatus.getSnapshot()` is a `Map<sessionId, SessionStatus>`. `running: true` comes from Host session-list baselines and `api-session/status` events. Explicit `false` hides; unknown (`undefined`) falls back to the session-list row's `running`, then stays hidden.
+3. For the current session, the runtime walks `projectionsBySession[parentId].values.subagentCatalog` recursively in pre-order, mirroring DSH’s native subagent activity traversal. A visited set includes the root and blocks cycles; `mode: 'external'` aliases and `migration-required` branches are not traversed. A running non-external descendant (status running, falling back to its summary’s `running`) keeps the indicator visible while the parent and intermediate agents are idle. Other sessions’ activity is ignored.
+4. `completionUnread`, `completionFailed`, `pendingInteraction`, completed turns and stopped history are not running signals. They never start the ring by themselves.
+5. When the derived boolean changes, the runtime increments its revision and emits the existing snapshot subscription; React reads `runtime.isTabRunning('conversation')`. The private boolean is not added to persisted state, and tabs/active/closed history are untouched.
+
+DSH’s status table seeds `running` only for `list.ids`; its catalog/retained-fallback child rows do not establish Host running state. Child summaries can synthesize `running:false` for an unretained scope after a cold reload, so a grandchild-only run may be hidden until a Host running event arrives. Tab Workspace deliberately uses DSH’s own `status.running ?? summary.running` precedence instead of guessing; see the SPEC cold-load boundary.
+6. The view replaces only Chat's leading glyph with a 15 px ring while running. The wrapper gets `data-running=true`; the tab button gets `aria-busy=true`, a localized tooltip suffix and an `sr` status span. The ring rotates with a CSS keyframe and is static under `prefers-reduced-motion: reduce`.
+
+Status is read live from the Client services only. No new network request, telemetry, storage key or Host call is introduced. DSH's public `PanelInfo` only exposes the selected global panel; arbitrary third-party panels do not expose an execution state, so they are not given an inferred spinner.
 
 ## Persistence and restore
 
@@ -65,7 +82,7 @@ On `start()` the controller subscribes to:
 - On startup the runtime reads the current DSH active panel. If the page started on Chat and a saved active panel is still in the list, the runtime waits until that panel has a live `main` slot, then calls `selectPanel` to restore it. The default grace period is 2.5 s.
 - After the grace period, slot-registry changes prune tabs whose main slot is no longer registered; the active tab falls back to Chat when needed.
 
-## Tab management actions (0.2.x)
+## Tab management actions (0.2+)
 
 - **Reorder:** HTML5 drag events live in the view. Dropping on the left or right half of a tab calls `runtime.reorderTab(id, targetId, after)`; pure `reorderTabs()` inserts the moved panel there while keeping Chat pinned at index 0. The new order goes through the same persistence path as every other state change. Dropping on Chat inserts directly after it.
 - **Close others / Close to the right:** pure `closeOtherTabs()` and `closeTabsToRight()` return `{ tabs, active, select, closed }`. The controller records the closed ids, persists the new list, and calls `selectPanel()` only when the active tab was closed.
@@ -91,7 +108,7 @@ All listeners and DOM changes live inside the slot component effect and are remo
 
 - Top-level `SlotBoundary` catches an unexpected validation/render error in the bar and renders nothing (DSH stays intact).
 - `IconBoundary` protects each icon supplied by another plugin; a broken icon becomes the generic panel glyph.
-- All DSH service access is guarded; missing `slots`/`layout`/`locale` subscriptions simply disable the relevant tracking rather than throwing.
+- DSH service access is guarded against malformed or missing sources at runtime. The Client plugin declares its required providers (`slots`, `locale`, `layout`, `sessions`, `uiSession`, `uiSession.sessionStatus`) in `inject`, so DSH activates it after those services exist; a nonstandard composition without the session-status provider does not load this UI plugin.
 - A throwing label thunk returns an empty string, falling back to the panel id.
 
 ## Deliberate boundaries
@@ -103,6 +120,6 @@ All listeners and DOM changes live inside the slot component effect and are remo
 ## Build and release
 
 - `npm run build` runs `scripts/build.mjs`: esbuild (`format: cjs`, `platform: browser`, target Chrome 114, React external, CSS text loader) → wrapped in `window.__ModuleLoader__.load({ id: 'dsh-tab-workspace', factory(require) { … } })`.
-- `npm run verify` = build + `node --test` + `scripts/check.mjs`. The suite includes `tests/view.test.mjs`, which loads the built client bundle with React 18, jsdom and a fake DSH context to exercise real DOM events, focus, drag reorder, and localStorage restore.
+- `npm run verify` = build + `node --test` + `scripts/check.mjs`. The suite includes `tests/view.test.mjs`, which loads the built client bundle with React 18, jsdom and a fake DSH context to exercise real DOM events, focus, drag reorder, localStorage restore, and running-indicator rendering and cleanup.
 - CI runs `npm ci`, build, tests, check, verifies the committed artifact is current, and runs `npm pack --dry-run`.
 - See [PUBLISHING.md](PUBLISHING.md) for GitHub and plugin-market release steps.

@@ -62,7 +62,7 @@ function assertFocus(target, message) {
 }
 
 async function createHarness(options = {}) {
-  const { preserveStorage = false, active = null, main = DEFAULT_MAIN, sidebar = DEFAULT_SIDEBAR } = options;
+  const { preserveStorage = false, active = null, main = DEFAULT_MAIN, sidebar = DEFAULT_SIDEBAR, initialRunning = false, initialChildRunning = null } = options;
   document.body.innerHTML = [
     '<div id="frame">',
     '  <div id="center"><div data-global-panel></div></div>',
@@ -80,7 +80,51 @@ async function createHarness(options = {}) {
   let registered = null;
   let unregister = null;
 
+  let activityMain = initialRunning === true;
+  let activityChild = initialChildRunning;
+  const sessionListListeners = new Set();
+  const sessionStatusListeners = new Set();
+  function buildSessionList() {
+    const byId = { 'session-main': { id: 'session-main', running: activityMain, retainedBy: { mainView: 1 } } };
+    const projectionsBySession = {};
+    if (activityChild !== null) {
+      byId['session-main:child'] = { id: 'session-main:child', running: activityChild, retainedBy: {} };
+      projectionsBySession['session-main'] = { values: { subagentCatalog: [{ id: 'session-main:child' }] } };
+    }
+    return { ids: ['session-main'], byId, projectionsBySession };
+  }
+  function buildSessionStatuses() {
+    const statuses = new Map([['session-main', {
+      running: activityMain, pendingInteraction: undefined, completionUnread: false, completionFailed: false
+    }]]);
+    if (activityChild !== null) {
+      statuses.set('session-main:child', {
+        running: activityChild, pendingInteraction: undefined, completionUnread: false, completionFailed: false
+      });
+    }
+    return statuses;
+  }
+  let activityList = buildSessionList();
+  let activityStatuses = buildSessionStatuses();
+  const sessionsService = {
+    list: {
+      getSnapshot() { return activityList; },
+      subscribe(listener) { sessionListListeners.add(listener); return function () { sessionListListeners.delete(listener); }; }
+    }
+  };
+  const sessionStatusService = {
+    getSnapshot() { return activityStatuses; },
+    subscribe(listener) { sessionStatusListeners.add(listener); return function () { sessionStatusListeners.delete(listener); }; }
+  };
+
   const ctx = {
+    get(name) {
+      if (name === 'sessions') return sessionsService;
+      if (name === 'uiSession.sessionStatus') return sessionStatusService;
+      return undefined;
+    },
+    sessions: sessionsService,
+    uiSession: { sessionStatus: sessionStatusService },
     effect(callback) {
       const off = callback();
       if (typeof off === 'function') effects.push(off);
@@ -164,6 +208,18 @@ async function createHarness(options = {}) {
     async selectPanel(id) {
       await harness.run(function () { ctx.layout.selectPanel(id); });
     },
+    async setActivity(next) {
+      await act(async function () {
+        if (Object.prototype.hasOwnProperty.call(next, 'main')) activityMain = next.main === true;
+        if (Object.prototype.hasOwnProperty.call(next, 'child')) activityChild = next.child === null || next.child === undefined ? null : next.child === true;
+        activityList = buildSessionList();
+        activityStatuses = buildSessionStatuses();
+        for (const listener of Array.from(sessionListListeners)) listener();
+        for (const listener of Array.from(sessionStatusListeners)) listener();
+        await Promise.resolve();
+      });
+    },
+    activityListenerCounts() { return [sessionListListeners.size, sessionStatusListeners.size]; },
     async dispose() {
       await act(async function () { root.unmount(); });
       for (const off of effects.reverse()) { try { off(); } catch (error) {} }
@@ -346,6 +402,58 @@ test('UI — drag reorder persists order while Chat stays pinned and active sele
   assert.deepEqual(h.stored(), { tabs: [CONVERSATION, 'figma', 'plugins', 'tasks'], active: 'figma' });
   assert.equal(h.container.querySelector('[data-dragging="true"]'), null);
   assert.equal(h.container.querySelector('[data-drop]'), null);
+});
+
+test('UI — Chat shows an animated running indicator only while the current session is running', async function (t) {
+  const h = await createHarness();
+  t.after(function () { return h.dispose(); });
+  const chatWrapper = function () { return h.wrappers()[0]; };
+  const chatButton = function () { return chatWrapper().querySelector('[role="tab"]'); };
+  assert.equal(h.container.querySelector('.dsh-tabw-spinner'), null);
+  assert.equal(chatWrapper().hasAttribute('data-running'), false);
+  assert.equal(chatButton().hasAttribute('aria-busy'), false);
+  assert.equal(chatButton().title, '对话');
+  const idleRevision = h.runtime.getSnapshot().revision;
+  await h.setActivity({ main: true });
+  assert.equal(h.runtime.getSnapshot().revision > idleRevision, true, 'activity change rerenders subscribers');
+  assert.equal(chatWrapper().getAttribute('data-running'), 'true');
+  const spinner = chatWrapper().querySelector('.dsh-tabw-spinner');
+  assert.ok(spinner, 'running icon is rendered in Chat leading-icon slot');
+  assert.equal(spinner.querySelectorAll('circle').length, 1);
+  assert.equal(spinner.querySelectorAll('path').length, 1);
+  assert.equal(chatButton().getAttribute('aria-busy'), 'true');
+  assert.equal(chatButton().title, '对话 · 进行中');
+  assert.equal(chatWrapper().querySelector('.dsh-tabw-sr').textContent, '进行中');
+  const css = h.container.querySelector('style').textContent;
+  assert.equal(css.includes('@keyframes dsh-tabw-spin'), true);
+  assert.match(css, /\.dsh-tabw-spinner\s*\{[^}]*animation:\s*dsh-tabw-spin\s+0\.85s\s+linear\s+infinite/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.dsh-tabw-spinner\s*\{\s*animation:\s*none/);
+  await h.selectPanel('plugins');
+  assert.equal(h.activeLabel(), '插件');
+  assert.equal(chatWrapper().getAttribute('data-running'), 'true', 'inactive Chat keeps showing background work');
+  assert.equal(h.container.querySelectorAll('.dsh-tabw-spinner').length, 1, 'only the running Chat tab shows a spinner');
+  assert.equal(h.wrappers()[1].hasAttribute('data-running'), false);
+  await h.setActivity({ main: false });
+  assert.equal(chatWrapper().hasAttribute('data-running'), false);
+  assert.equal(h.container.querySelector('.dsh-tabw-spinner'), null);
+  assert.equal(chatButton().hasAttribute('aria-busy'), false);
+  assert.equal(chatButton().title, '对话');
+  assert.equal(chatWrapper().querySelector('.dsh-tabw-sr'), null);
+  assert.ok(chatWrapper().querySelector('.dsh-tabw-icon svg'), 'Chat icon returns when work ends');
+});
+
+test('UI — a running subagent keeps Chat spinning until its work finishes even if the parent is idle', async function (t) {
+  const h = await createHarness({ initialChildRunning: true });
+  t.after(function () { return h.dispose(); });
+  assert.ok(h.container.querySelector('.dsh-tabw-spinner'), 'initial running subagent is reflected on first render');
+  await h.setActivity({ child: false });
+  assert.equal(h.container.querySelector('.dsh-tabw-spinner'), null);
+  await h.setActivity({ main: false, child: true });
+  assert.ok(h.container.querySelector('.dsh-tabw-spinner'));
+  await h.setActivity({ main: true, child: false });
+  assert.ok(h.container.querySelector('.dsh-tabw-spinner'));
+  await h.setActivity({ main: false, child: false });
+  assert.equal(h.container.querySelector('.dsh-tabw-spinner'), null);
 });
 
 test('UI — a fresh mount restores the persisted tabs and active panel from localStorage', async function (t) {

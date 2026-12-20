@@ -9,7 +9,7 @@ npm ci
 npm run verify
 ```
 
-`verify` builds `client.js`, then runs `node --test` and `scripts/check.mjs` (metadata, files, forbidden local paths). The 43 tests cover state helpers, controller integration with a fake DSH context, layout discovery, built-bundle registration, and eight React/jsdom view tests that exercise real DOM events and localStorage. CI repeats `verify` on Node 20/22/24 and checks that `client.js` matches a fresh build.
+`verify` builds `client.js`, then runs `node --test` and `scripts/check.mjs` (metadata, files, forbidden local paths). The 49 tests cover state helpers, controller integration with a fake DSH context, layout discovery, built-bundle registration, and ten React/jsdom view tests that exercise real DOM events, localStorage, and the running indicator. Controller tests now cover running→stopped→running, completion-only flags, current-session switching, reachable subagent descendants, external/migration/cycle guards, and summary fallback. CI repeats `verify` on Node 20/22/24 and checks that `client.js` matches a fresh build.
 
 ## Manual smoke in DSH Desktop or DSH Web
 
@@ -28,6 +28,9 @@ Prerequisites: a disposable or backed-up DSH profile; the published or built bun
 - [ ] Close an active middle tab: the right neighbour becomes active. Close the last tab: the left neighbour becomes active. Close the only panel tab: Chat becomes active.
 - [ ] Closing the active tab with Delete/Backspace, middle click, or the × button moves keyboard focus to the new active tab. Closing an inactive tab leaves the active tab/content unchanged.
 - [ ] Pinned Chat tab has no close button; middle click / Delete do nothing to it.
+- [ ] With the current conversation running (a response or agent work is in progress), Chat’s leading icon becomes a rotating accent ring; the ring still shows when another tab is active. `aria-busy=true`, localized running text/tooltip are present. Reduced-motion mode shows the static ring.
+- [ ] When that turn completes or is stopped, the ring disappears and the normal Chat glyph/title return. Unread-only/error reminders alone never make it spin; switching to an idle session hides it. A running subagent in the current conversation’s reachable catalog tree keeps it visible even if its parent is idle; external aliases and migration-blocked branches do not.
+- [ ] A running session other than the current main-view session, and activity inside an unrelated third-party global panel, do not spin Chat.
 - [ ] Press ←/→, Home, End while a tab is focused: focus and selection move through the tablist.
 - [ ] With enough panel registrations to reach 40 tabs (only reproducible with a host/fixture providing 40+ panels), selecting a 41st evicts the oldest closable panel, keeps Chat first, leaves the new tab active, and reloads with the same 40-tab state.
 - [ ] Resize the window narrower (including around 768px): the strip tracks the main column width and does not overlap the right bar.
@@ -41,7 +44,11 @@ Prerequisites: a disposable or backed-up DSH profile; the published or built bun
 
 | Item | Result | Evidence |
 |---|---|---|
-| Automated gate for 0.2.2 | Pass — 43 tests | `npm run verify`: 14 state + 15 controller + 4 layout + 2 bundle registration + 8 React/jsdom view tests; build and repository checks pass. |
+| Automated gate for 0.3.0 | Pass — 49 tests | `npm run verify`: 14 state + 19 controller + 4 layout + 2 bundle registration + 10 React/jsdom view tests; build and repository checks pass. The same 49 tests passed on local Node 20.20.2, 22.22.1 and 24.23.0. |
+| Running indicator under the built React bundle | Pass — 0.3.0 | jsdom+React 18 with real built client and simulated DSH observables: running true adds Chat `.dsh-tabw-spinner`/`data-running`/`aria-busy=true` and localized status, survives switching to an `插件` tab, and removes icon/ARIA/title on running false. Separate controller cases cover direct and deeper running descendants with idle ancestors, recursive cycles, external entries, unknown status + summary fallback, explicit false overriding stale summary, and background unrelated sessions. CSS contains keyframe/infinite rotation and reduced-motion animation none. |
+| Fresh 0.3.0 isolated DSH Web load | Pass | A new DSH home/profile (`spin-check`) initialized from the web template, linked to the local `/Volumes/ORICO/dsh/tab-workspace` build, started on an ephemeral 127.0.0.1 port. In a driver-owned Chromium window the tab strip showed pinned 对话 and `+`; the updated Client activated with all six injected services. Idle state showed the normal Chat glyph, no runtime error. |
+| Running indicator in a live running/completed turn | Not yet run | The toggle is verified against the built React bundle with DSH-shaped status/service snapshots. No current model credential was available in the disposable profile, so a real turn was not sent; native Desktop and a real live turn remain manual follow-up. |
+| Automated gate for 0.2.2 | Pass — 43 tests | Historical: 14 state + 15 controller + 4 layout + 2 bundle registration + 8 React/jsdom view tests; build and repository checks pass. |
 | React/jsdom view suite | Pass | Real built bundle + React 18 in jsdom: layout reservation/cleanup, `+` picker and focus, arrow/Home/End and Delete handoff, × close handoff, context-menu actions/Escape focus, keyboard menu anchoring, drag reorder persistence, reload restore. Suite also passed on local Node 20.20.2, 22.22.1 and 24.23.0; CI passed Node 20/22/24. |
 | Published npm package + clean-profile install | Pass — 0.2.2 | In a brand-new isolated DSH home/profile initialized from the web template, `dsh plugin --profile release-check add dsh-tab-workspace@0.2.2` installed the registry tarball; pnpm lock integrity matched the npm `dist.integrity`, and the installed `client.js` header reported v0.2.2. |
 | Published npm package + real Web UI | Pass — 0.2.1 | In a brand-new isolated DSH home/profile initialized from the web template and installed with `dsh plugin --profile tabw-live add dsh-tab-workspace@0.2.1`, a driver-owned Chromium window opened the served UI. |
@@ -61,5 +68,6 @@ Prerequisites: a disposable or backed-up DSH profile; the published or built bun
 ## Known gaps in the automated gate
 
 - `tests/view.test.mjs` runs the built bundle and real React DOM events in jsdom; it is not a Playwright/Electron E2E run against the native Desktop shell. Real Desktop pointer/keyboard/screen-reader smoke is still manual.
+- Running-state transitions use simulated DSH `sessions.list` / `sessionStatus` snapshots in tests and the isolated UI load was idle. A live running/completed/stopped turn and screen-reader announcement still need a manual pass.
 - Cross-platform runs (DSH Web outside Chromium/macOS, Windows/Linux Desktop) and independent external-user clean installs remain release-evidence gaps for 1.0.
-- The 43-test suite has no coverage for 40+ real panels in a host UI; capacity behavior is covered with state/controller fixtures.
+- The 49-test suite has no coverage for 40+ real panels in a host UI; capacity behavior is covered with state/controller fixtures. The `+` post-selection focus gap remains open. Running-indicator tests use hand-written DSH-shaped observables; the live cold-reload subagent baseline and live running-turn visual remain manual.

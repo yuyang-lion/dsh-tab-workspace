@@ -55,6 +55,12 @@ function ChatIcon() {
     h('path', { d: 'M2.5 3.8c0-.7.6-1.3 1.3-1.3h8.4c.7 0 1.3.6 1.3 1.3v5.9c0 .7-.6 1.3-1.3 1.3H7.4L4 13.3V11h-.2c-.7 0-1.3-.6-1.3-1.3V3.8Z', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round' })
   );
 }
+function RunningIcon() {
+  return h('svg', { className: 'dsh-tabw-spinner', width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('circle', { cx: 8, cy: 8, r: 5.25, stroke: 'currentColor', strokeWidth: 1.5, opacity: 0.22 }),
+    h('path', { d: 'M8 2.75a5.25 5.25 0 0 1 5.25 5.25', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' })
+  );
+}
 function ReopenIcon() {
   return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
     h('path', { d: 'M3 6.1A5.25 5.25 0 1 1 3.3 10.6M3 2.75v3.5h3.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })
@@ -336,6 +342,7 @@ function TabWorkspaceBar(props) {
   const tabNodes = currentTabs.map(function (id) {
     const isActive = id === currentActive;
     const pinned = id === CONVERSATION;
+    const isRunning = runtime.isTabRunning(id);
     const meta = metaFor(id);
     const label = meta.label || id;
     return h('div', {
@@ -343,6 +350,7 @@ function TabWorkspaceBar(props) {
       className: 'dsh-tabw-tab',
       'data-dsh-tabw-tab': id,
       'data-active': isActive ? 'true' : 'false',
+      'data-running': isRunning ? 'true' : undefined,
       'data-pinned': pinned ? 'true' : undefined,
       'data-dragging': draggingId === id ? 'true' : undefined,
       'data-drop': dropTarget && dropTarget.id === id ? (dropTarget.after ? 'after' : 'before') : undefined,
@@ -398,15 +406,16 @@ function TabWorkspaceBar(props) {
     },
       h('button', {
         type: 'button', role: 'tab', className: 'dsh-tabw-select',
-        'aria-selected': isActive, tabIndex: isActive ? 0 : -1,
-        title: label,
+        'aria-selected': isActive, 'aria-busy': isRunning ? 'true' : undefined, tabIndex: isActive ? 0 : -1,
+        title: isRunning ? label + ' · ' + t('running') : label,
         onClick: function () { if (!isActive) runtime.chooseTab(id); },
         onKeyDown: function (event) { onTabKeyDown(event, id); },
         onAuxClick: function (event) { if (event.button === 1 && !pinned) { event.preventDefault(); closeTabWithFocus(id); } }
       },
         h('span', { className: 'dsh-tabw-icon', 'aria-hidden': 'true' },
-          pinned ? h(ChatIcon, null) : renderIcon(meta.icon, label, isActive, 14)),
-        h('span', { className: 'dsh-tabw-label' }, label)
+          isRunning ? h(RunningIcon, null) : pinned ? h(ChatIcon, null) : renderIcon(meta.icon, label, isActive, 14)),
+        h('span', { className: 'dsh-tabw-label' }, label),
+        isRunning ? h('span', { className: 'dsh-tabw-sr' }, t('running')) : null
       ),
       pinned ? null : h('button', {
         type: 'button', className: 'dsh-tabw-close', tabIndex: isActive ? 0 : -1,

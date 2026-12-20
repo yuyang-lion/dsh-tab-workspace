@@ -1,7 +1,8 @@
 /**
  * Runtime controller: owns tab state for one mounted DSH Client plugin,
  * mirrors DSH's active main-panel selection into a tab list, persists it,
- * and exposes an immutable snapshot to the React view.
+ * tracks whether the current conversation (or its subagents) is running,
+ * and exposes an immutable snapshot plus activity query to the React view.
  */
 import {
   CONVERSATION,
@@ -36,6 +37,75 @@ function listen(source, listener) {
   }
 }
 
+/** Read a declared DSH service defensively; malformed or minimal contexts may lack it. */
+function readService(ctx, name) {
+  try {
+    if (ctx && typeof ctx.get === 'function') {
+      const value = ctx.get(name, false);
+      if (value !== undefined && value !== null) return value;
+    }
+  } catch (error) {}
+  try {
+    if (name === 'sessions') return ctx.sessions;
+    if (name === 'uiSession.sessionStatus') return ctx.uiSession && ctx.uiSession.sessionStatus;
+  } catch (error) {}
+  return undefined;
+}
+
+function isSessionRunningIn(id, list, statuses) {
+  const summary = list && list.byId ? list.byId[id] : undefined;
+  let status;
+  try { status = statuses && typeof statuses.get === 'function' ? statuses.get(id) : undefined; } catch (error) {}
+  const running = status && status.running !== undefined ? status.running : summary && summary.running;
+  return running === true;
+}
+
+/** Main conversation or a reachable subagent descendant currently executing. */
+function sessionTreeRunning(id, list, statuses) {
+  if (isSessionRunningIn(id, list, statuses)) return true;
+  const visited = new Set([id]);
+  function visit(parentId) {
+    const projections = list.projectionsBySession;
+    const projection = projections && projections[parentId];
+    const catalog = projection && projection.values && projection.values.subagentCatalog;
+    if (!Array.isArray(catalog)) return false;
+    for (let i = 0; i < catalog.length; i += 1) {
+      const entry = catalog[i];
+      if (!entry || entry.id === undefined || entry.id === null || visited.has(entry.id)) continue;
+      visited.add(entry.id);
+      const external = entry.mode === 'external';
+      if (!external && isSessionRunningIn(entry.id, list, statuses)) return true;
+      const summary = list.byId && list.byId[entry.id];
+      const childProjection = projections[entry.id];
+      // Mirror DSH's subagent catalog: external leaves and migration-blocked branches do not recurse.
+      const migrationRequired = (summary && summary.formatStatus === 'migration-required') ||
+        (childProjection && childProjection.state === 'migration-required');
+      if (!external && !migrationRequired && visit(entry.id)) return true;
+    }
+    return false;
+  }
+  try { return visit(id); } catch (error) { return false; }
+}
+
+/** The pinned Chat tab follows DSH's current main-view session. */
+function readConversationRunning(ctx) {
+  try {
+    const sessions = readService(ctx, 'sessions');
+    const statusSource = readService(ctx, 'uiSession.sessionStatus');
+    if (!sessions || !statusSource || !sessions.list) return false;
+    const list = typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : undefined;
+    const statuses = typeof statusSource.getSnapshot === 'function' ? statusSource.getSnapshot() : undefined;
+    if (!list || !list.byId || !statuses) return false;
+    const rows = Object.keys(list.byId).map(function (key) { return list.byId[key]; });
+    const current = rows.find(function (row) {
+      return row && row.retainedBy && (row.retainedBy.mainView || 0) > 0;
+    });
+    return current ? sessionTreeRunning(current.id, list, statuses) : false;
+  } catch (error) {
+    return false;
+  }
+}
+
 /**
  * @param {any} ctx The DSH Client Cordis context.
  * @param {{ storage?: Storage | null, now?: () => number, graceMs?: number }} [options]
@@ -63,6 +133,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   let graceTimer = 0;
   let cleanups = [];
   const listeners = new Set();
+  let conversationRunning = readConversationRunning(ctx);
 
   if (active !== CONVERSATION) {
     if (tabs.indexOf(active) === -1) tabs = openPanel(tabs, active);
@@ -108,6 +179,14 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   }
 
   function getSnapshot() { return snapshot; }
+  function isTabRunning(id) { return id === CONVERSATION && conversationRunning; }
+
+  function refreshActivity() {
+    const next = readConversationRunning(ctx);
+    if (next === conversationRunning) return;
+    conversationRunning = next;
+    if (started && !stopped) emit();
+  }
 
   function liveMainKeys() {
     const keys = new Set();
@@ -176,12 +255,17 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     const offMain = listenKeyed(ctx.slots, 'main', syncRegistry);
     const offSidebar = listenKeyed(ctx.slots, 'sidebar.panellist', syncRegistry);
     const offLocale = listen(ctx.locale, syncRegistry);
-    cleanups = [offLayout, offMain, offSidebar, offLocale];
+    const sessions = readService(ctx, 'sessions');
+    const statusSource = readService(ctx, 'uiSession.sessionStatus');
+    const offSessionList = listen(sessions && sessions.list, refreshActivity);
+    const offSessionStatus = listen(statusSource, refreshActivity);
+    cleanups = [offLayout, offMain, offSidebar, offLocale, offSessionList, offSessionStatus];
     graceTimer = setTimeout(function () {
       graceTimer = 0;
       if (!stopped) syncRegistry();
     }, Math.max(0, graceMs + 60));
     tryRestore();
+    refreshActivity();
     return stop;
   }
 
@@ -190,6 +274,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     stopped = true;
     started = false;
     restoreCandidate = null;
+    conversationRunning = false;
     if (graceTimer) { clearTimeout(graceTimer); graceTimer = 0; }
     const current = cleanups;
     cleanups = [];
@@ -354,6 +439,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   return {
     subscribe: subscribe,
     getSnapshot: getSnapshot,
+    isTabRunning: isTabRunning,
     start: start,
     stop: stop,
     chooseTab: chooseTab,
