@@ -14,9 +14,21 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 ## 当前状态
 
 - **v0.2.2 公开预览版**（2026 年 12 月）。
-- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心基线，并在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）验证 0.2 的指针交互与持久化；Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
+- 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装与界面加载。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
+## 产品设计
+
+产品设计稿已在 Figma 公开可查看。文件包含五页：**封面与总览**、**产品界面**、**交互与状态**、**组件与基础**、**交付与无障碍**。设计快照标注为 **v0.2.0 · 2026.12**；快照之后加入的稳定性与焦点修复记录在 PRD 和 SPEC 中。
+
+[![DSH 多标签工作区产品设计 — 封面与总览](assets/figma-design-overview.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1)
+
+[打开 Figma 产品设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1) · [打开「交互与状态」页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+[![DSH 多标签工作区交互与状态设计稿](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+为什么做、做什么见 [产品需求文档 PRD](docs/PRD.md)；状态机、存储上限、键盘/焦点契约、视觉参数、验收标准及已知设计与实现差异见 [功能与交互规范 SPEC](docs/SPEC.md)。
 
 ## 功能
 
@@ -109,7 +121,7 @@ npm run build
 ```sh
 npm ci
 npm run build     # 把 src/ 打包成 client.js（该产物提交进仓库）
-npm test          # node:test 单元测试与 bundle 冒烟测试
+npm test          # node:test 状态/控制器/布局/bundle + React/jsdom UI 测试
 npm run check     # 包与仓库就绪检查
 npm run verify    # build + test + check
 ```
@@ -119,5 +131,6 @@ npm run verify    # build + test + check
 ## 贡献、安全与许可证
 
 - [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md)
-- [更新日志](CHANGELOG.md) · [架构说明](docs/ARCHITECTURE.md) · [验证清单](docs/VERIFICATION.md) · [发布手册](docs/PUBLISHING.md)
+- [更新日志](CHANGELOG.md) · [产品需求文档 PRD](docs/PRD.md) · [功能与交互规范 SPEC](docs/SPEC.md) · [Figma 产品设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+- [架构说明](docs/ARCHITECTURE.md) · [验证清单](docs/VERIFICATION.md) · [发布手册](docs/PUBLISHING.md)
 - MIT © yuyang-lion

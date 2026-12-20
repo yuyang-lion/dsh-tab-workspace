@@ -32,6 +32,7 @@ To try a local change in a DSH profile, install this directory as a local bundle
 - Describe the user-visible change and how you verified it in DSH, including the DSH version and operating system.
 - Prefer focused changes; avoid renaming unrelated files.
 - Update `CHANGELOG.md` under `[Unreleased]` for user-visible additions or fixes.
+- Keep the [PRD](docs/PRD.md) (why/what) and [SPEC](docs/SPEC.md) (state, interaction, visual, and acceptance contracts) aligned with user-visible behaviour changes.
 - If you change layout discovery or persistence, note the compatibility/privacy impact and add tests.
 
 ## Reporting bugs and security issues
