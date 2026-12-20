@@ -1,3 +1,5 @@
+.dsh-tabw-nativeFallback { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; padding: 24px; color: var(--dsw-alias-label-tertiary); font-size: 13px; }
+
 .dsh-tabw-bar {
   position: fixed;
   z-index: 30;

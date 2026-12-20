@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTabWorkspaceRuntime } from '../src/controller.js';
 import { CONVERSATION, STORAGE_KEY } from '../src/state.js';
+import { nativeTabKind } from '../src/native-tabs.js';
 
 function createStorage(initial) {
   const data = new Map(Object.entries(initial ?? {}));
@@ -24,6 +25,8 @@ function createFakeContext(options = {}) {
   const sidebarListeners = new Set();
   const localeListeners = new Set();
   const selectCalls = [];
+  let registeredMain = [];
+  function emitMain() { for (const listener of Array.from(mainListeners)) listener(); }
 
   const ctx = {
     layout: {
@@ -42,9 +45,22 @@ function createFakeContext(options = {}) {
     },
     slots: {
       entriesOfSlot(key) {
-        if (key === 'main') return mainEntries;
+        if (key === 'main') return mainEntries.concat(registeredMain.map(function (entry) { return entry; }));
         if (key === 'sidebar.panellist') return sidebarEntries;
         return [];
+      },
+      register(options, component) {
+        if (!options || options.name !== 'main' || typeof options.key !== 'string') throw new Error('unsupported fake registration');
+        const entry = { options: options, component: component };
+        registeredMain.push(entry);
+        emitMain();
+        let live = true;
+        return function () {
+          if (!live) return;
+          live = false;
+          registeredMain = registeredMain.filter(function (item) { return item !== entry; });
+          emitMain();
+        };
       },
       subscribe(key, listener) {
         const set = key === 'main' ? mainListeners : key === 'sidebar.panellist' ? sidebarListeners : null;
@@ -64,6 +80,7 @@ function createFakeContext(options = {}) {
   return {
     ctx,
     selectCalls,
+    get registeredMain() { return registeredMain; },
     emitLayout(id) {
       activePanelId = id;
       for (const listener of Array.from(layoutListeners)) listener();
@@ -119,6 +136,7 @@ function createActivityContext(options = {}) {
   function notify(set) { for (const listener of Array.from(set)) listener(); }
   return {
     ...fake,
+    get registeredMain() { return fake.registeredMain; },
     setStatus(id, running, extra) {
       const next = new Map(statuses);
       next.set(id, activityRecord(running, extra));
@@ -575,7 +593,7 @@ test('running indicator follows reachable subagent descendants, excluding extern
   runtime.stop();
 });
 
-/** Add DSH 0.3.0-rc.4-shaped native sidebar, shortcut and terminal services to a controller fake. */
+/** Add DSH 0.3.0-rc.4-shaped native guides, body entries and terminal/browser controllers to a controller fake. */
 function addNativeServices(base, options = {}) {
   const ctx = base.ctx;
   let kinds = new Set(options.kinds ?? ['terminal', 'browser']);
@@ -586,11 +604,6 @@ function addNativeServices(base, options = {}) {
     { id: 'terminal.new', keys: ['⌃', String.fromCharCode(96)], aria: 'Control+Backquote' },
     { id: 'browser.new', keys: ['⌘', 'T'], aria: 'Meta+T' }
   ];
-  let mounted = Object.prototype.hasOwnProperty.call(options, 'mounted') ? options.mounted : 'main';
-  const target = options.target ?? { sessionId: 'main', paneId: 'pane-main', host: 'dock', tabId: 'guide-main', occurrence: {}, navigationRevision: 1 };
-  let openTabs = options.openTabs ?? [{ sessionId: 'main', tabId: 'guide-main', kind: 'guide', contentId: 'guide-main' }];
-  const openCalls = [];
-  const shellCalls = [];
   let shellResult = options.shellResult ?? {
     shells: [{ name: 'zsh', path: '/bin/zsh' }, { name: 'bash', path: '/bin/bash' }],
     selectedShell: '/bin/zsh'
@@ -606,44 +619,73 @@ function addNativeServices(base, options = {}) {
     getSnapshot() { return catalog; },
     subscribe(listener) { catalogListeners.add(listener); return function () { catalogListeners.delete(listener); }; }
   };
-  const sidebarRight = {
-    mounted: { getSnapshot() { return mounted; } },
-    commandTarget() { return mounted === 'main' ? target : undefined; },
-    openTabFromTarget(kind, captured) { openCalls.push({ method: 'openTabFromTarget', kind, target: captured }); },
-    openTabIn(sessionId, kind, openOptions) { openCalls.push({ method: 'openTabIn', sessionId, kind, options: openOptions }); },
-    openTab(kind, openOptions) { openCalls.push({ method: 'openTab', kind, options: openOptions }); },
-    openTabs: { getSnapshot() { return openTabs; } }
-  };
+  const shellCalls = [];
+  const terminalViews = [];
+  const terminalCloses = [];
+  const retainCalls = [];
+  const browserMounts = [];
+  const browserInjectCalls = [];
+  let nextTerminalId = 0;
   const webTerminals = {
     launchShells(sessionId, signal) { shellCalls.push({ method: 'launchShells', sessionId, signal }); return Promise.resolve(shellResult); },
-    selectShell(path) { shellCalls.push({ method: 'selectShell', path }); }
+    selectShell(path) { shellCalls.push({ method: 'selectShell', path }); },
+    view(sessionId, key, contentId, terminalId, shellPath) {
+      const view = {
+        id: 'host-terminal-' + (++nextTerminalId),
+        state: { getSnapshot() { return { phase: 'idle', writable: false }; }, subscribe() { return function () {}; } },
+        mount() { return function () {}; }, connect() {}, refresh() { return Promise.resolve(); }
+      };
+      terminalViews.push({ sessionId, key, contentId, terminalId, shellPath, view });
+      return view;
+    },
+    close(sessionId, key, contentId, terminalId) { terminalCloses.push({ sessionId, key, contentId, terminalId }); },
+    retainTabs(tabs) { retainCalls.push(Array.isArray(tabs) ? tabs.map(function (tab) { return { sessionId: tab.sessionId, tabId: tab.tabId, contentId: tab.contentId }; }) : tabs); }
+  };
+  const browserInjected = {
+    keyedHooks: { browserState() { return undefined; } },
+    mount(request) { browserMounts.push(request); return function () {}; },
+    loadUrl() {}, restore() {}, goBack() {}, goForward() {}, reload() {}, setSandbox() {}, dispose() { return Promise.resolve(); }, rebind() {}
+  };
+  const terminalEntry = {
+    options: { key: '@deepseek-ai/dsh-client-ui-sidebar-terminal' },
+    component: function FakeTerminalBody() { return null; }, locale: 'sidebarTerminal'
+  };
+  const browserEntry = {
+    options: { key: '@deepseek-ai/dsh-client-ui-sidebar-browser' },
+    component: function FakeBrowserBody() { return null; }, locale: 'sidebarBrowser', store: {},
+    inject(sessionId, actions) { browserInjectCalls.push({ sessionId, actions }); return browserInjected; }
+  };
+  const originalEntriesOfSlot = ctx.slots.entriesOfSlot;
+  ctx.slots.entriesOfSlot = function (key) {
+    if (key === 'sidebar.right.pane.tab') return [terminalEntry, browserEntry];
+    return originalEntriesOfSlot.call(ctx.slots, key);
+  };
+  const sidebarRight = {
+    mounted: { getSnapshot() { return 'main'; } },
+    openTabs: { getSnapshot() { return options.openTabs ?? []; } },
+    // Present in DSH's service even though the corrected integration never calls these to open a terminal/browser.
+    openTabFromTarget() { throw new Error('right-sidebar open should not be called'); },
+    openTabIn() { throw new Error('right-sidebar open should not be called'); },
+    openTab() { throw new Error('right-sidebar open should not be called'); }
   };
   ctx.sidebarRight = sidebarRight;
   ctx.sidebarRightTabs = registry;
   ctx.shortcuts = { catalog: catalogSource };
   ctx.webTerminals = webTerminals;
   const previousGet = ctx.get;
-  ctx.get = function (name) {
+  ctx.get = function (name, strict) {
     if (name === 'sidebarRight') return sidebarRight;
     if (name === 'sidebarRightTabs') return registry;
     if (name === 'shortcuts') return ctx.shortcuts;
     if (name === 'webTerminals') return webTerminals;
-    return previousGet(name);
+    return previousGet ? previousGet.call(ctx, name, strict) : undefined;
   };
-  if (options.syncMounted !== false) {
-    const selectPanel = ctx.layout.selectPanel;
-    ctx.layout.selectPanel = function (id) {
-      selectPanel(id);
-      mounted = id === null || id === undefined ? 'main' : undefined;
-    };
-  }
   return {
-    ...base, openCalls, shellCalls,
+    ...base, shellCalls, terminalViews, terminalCloses, retainCalls, browserMounts, browserInjectCalls,
+    get registeredMain() { return base.registeredMain; },
     setKinds(next) { kinds = new Set(next); for (const listener of Array.from(registryListeners)) listener(); },
     setGuides(next) { guides = next; for (const listener of Array.from(registryListeners)) listener(); },
     setShortcuts(next) { catalog = next; for (const listener of Array.from(catalogListeners)) listener(); },
-    setMounted(next) { mounted = next; },
-    setOpenTabs(next) { openTabs = next; },
     nativeListenerCounts() { return [registryListeners.size, catalogListeners.size]; }
   };
 }
@@ -669,41 +711,84 @@ test('native + actions follow available DSH sidebar guides and effective shortcu
   assert.deepEqual(native.nativeListenerCounts(), [0, 0], 'native subscriptions detach on stop');
 });
 
-test('openNativeAction uses native target semantics, shell selection and the per-session fallback', async () => {
+test('openNativeAction creates central terminal/browser main tabs, closes them cleanly and never persists them', () => {
   const native = addNativeServices(createActivityContext());
   const storage = createStorage();
   const runtime = createTabWorkspaceRuntime(native.ctx, { storage, graceMs: 1000 });
   runtime.start();
+
   assert.equal(runtime.openNativeAction('browser'), true);
-  assert.equal(native.openCalls[0].method, 'openTabFromTarget');
-  assert.equal(native.openCalls[0].kind, 'browser');
-  assert.equal(native.openCalls[0].target.sessionId, 'main');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION], 'native action does not add a main-panel tab');
-  assert.equal(storage.read(STORAGE_KEY), null, 'native action does not write the tab-workspace storage key');
+  let snap = runtime.getSnapshot();
+  const browserId = snap.tabs[1];
+  assert.equal(snap.tabs.length, 2, 'new browser is a main-strip tab alongside Chat');
+  assert.equal(nativeTabKind(browserId), 'browser');
+  assert.equal(snap.active, browserId, 'new browser becomes the active central panel');
+  assert.equal(native.registeredMain.length, 1, 'a dynamic DSH main panel is registered');
+  assert.equal(native.registeredMain[0].options.key, browserId);
+  assert.equal(typeof native.registeredMain[0].component, 'function');
+  assert.equal(native.browserInjectCalls.length, 1);
+  assert.equal(native.browserInjectCalls[0].sessionId, 'main');
+  assert.equal(typeof native.browserInjectCalls[0].actions.replace, 'function', 'browser receives the native store-bound actions');
+  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)), { tabs: [CONVERSATION], active: CONVERSATION }, 'native tabs are not persisted');
+  assert.equal(runtime.hasClosedTab(), false, 'native tabs do not enter reopen history');
+  assert.equal(runtime.getCatalog().panelMetadata.some(function (item) { return item.id === browserId; }), false, 'native tabs are not duplicated in the picker panel list');
 
   assert.equal(runtime.openNativeAction('terminal', { shellPath: '/bin/bash' }), true);
+  snap = runtime.getSnapshot();
+  const bashId = snap.tabs[2];
+  assert.equal(snap.tabs.length, 3);
+  assert.equal(nativeTabKind(bashId), 'terminal');
+  assert.equal(snap.active, bashId);
   assert.deepEqual(native.shellCalls[0], { method: 'selectShell', path: '/bin/bash' });
-  assert.deepEqual(native.openCalls[1], {
-    method: 'openTabIn', sessionId: 'main', kind: 'terminal',
-    options: { params: { shellPath: '/bin/bash' }, paneId: 'pane-main', replaceTab: 'guide-main' }
-  });
+  assert.equal(native.terminalViews.length, 1);
+  assert.equal(native.terminalViews[0].sessionId, 'main');
+  assert.equal(native.terminalViews[0].key, bashId);
+  assert.equal(native.terminalViews[0].contentId, bashId);
+  assert.equal(native.terminalViews[0].shellPath, '/bin/bash', 'the Shell submenu choice is passed to DSH terminal creation');
+  assert.equal(native.retainCalls[native.retainCalls.length - 1].some(function (tab) { return tab.tabId === bashId; }), true, 'the main terminal is retained alongside any sidebar terminal tabs');
+  assert.equal(native.registeredMain.length, 2);
 
   native.ctx.layout.selectPanel('alpha');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-  assert.equal(runtime.openNativeAction('terminal'), true);
-  assert.equal(runtime.getSnapshot().active, CONVERSATION, 'the action returns to Chat so DSH can show the right sidebar');
-  assert.equal(native.openCalls[2].method, 'openTabFromTarget');
-  assert.equal(native.openCalls[2].kind, 'terminal');
-  runtime.stop();
+  snap = runtime.getSnapshot();
+  assert.equal(snap.active, 'alpha');
+  assert.deepEqual(snap.tabs, [CONVERSATION, browserId, bashId, 'alpha'], 'existing global panels append without discarding native tabs or returning to Chat');
 
-  const fallback = addNativeServices(createActivityContext(), { syncMounted: false });
-  fallback.setMounted(undefined);
-  const fallbackRuntime = createTabWorkspaceRuntime(fallback.ctx, { storage: createStorage(), graceMs: 1000 });
-  fallbackRuntime.start();
-  assert.equal(fallbackRuntime.openNativeAction('browser'), true);
-  assert.deepEqual(fallback.openCalls[0], { method: 'openTabIn', sessionId: 'main', kind: 'browser', options: {} });
-  fallbackRuntime.stop();
+  assert.equal(runtime.openNativeAction('terminal'), true);
+  snap = runtime.getSnapshot();
+  const zshId = snap.tabs[snap.tabs.length - 1];
+  assert.equal(native.terminalViews.length, 2);
+  assert.equal(native.terminalViews[1].shellPath, undefined, 'plain New terminal defers to DSH shell preference');
+  assert.equal(snap.active, zshId);
+
+  runtime.closeTab(zshId);
+  snap = runtime.getSnapshot();
+  assert.deepEqual(snap.tabs, [CONVERSATION, browserId, bashId, 'alpha'], 'closing removes only that native tab');
+  assert.equal(snap.active, 'alpha', 'closing active native tab selects the left neighbour');
+  assert.equal(native.terminalCloses.length, 1);
+  assert.equal(native.terminalCloses[0].key, zshId);
+  assert.equal(native.registeredMain.some(function (entry) { return entry.options.key === zshId; }), false, 'closing disposes its main-slot registration');
+  assert.equal(native.browserMounts.length, 0, 'controller tests do not render bodies; live/jsdom coverage handles mounting');
+  assert.equal(runtime.hasClosedTab(), false, 'closing a native tab does not pollute ordinary reopen history');
+
+  runtime.closeTab(bashId);
+  assert.equal(native.terminalCloses.length, 2);
+  assert.equal(runtime.getSnapshot().active, 'alpha', 'closing inactive native terminal does not alter active global panel');
+  runtime.stop();
+  assert.equal(native.registeredMain.some(function (entry) { return nativeTabKind(entry.options.key) !== null; }), false, 'stop unregisters remaining native main panels');
+  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)), { tabs: [CONVERSATION, 'alpha'], active: 'alpha' }, 'only the persistent tabs are restored after closing native tabs');
+});
+
+test('native tabs are ignored on reload and unavailable kinds still fail closed', () => {
+  const resumed = addNativeServices(createActivityContext({ main: ['alpha'] }));
+  const storage = createStorage({ [STORAGE_KEY]: JSON.stringify({ tabs: [CONVERSATION, 'alpha', 'tabw:terminal:99'], active: 'tabw:terminal:99' }) });
+  const runtime = createTabWorkspaceRuntime(resumed.ctx, { storage, graceMs: 1000 });
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha'], 'native runtime occurrences are never rehydrated from storage');
+  resumed.setKinds(['terminal']);
+  runtime.start();
+  assert.equal(runtime.openNativeAction('browser'), false, 'a kind without a DSH guide cannot create a tab');
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
+  assert.equal(resumed.registeredMain.length, 0);
+  runtime.stop();
 });
 
 test('loadNativeShells forwards the active session and abort signal to DSH', async () => {

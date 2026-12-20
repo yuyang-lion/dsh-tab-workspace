@@ -5,7 +5,7 @@
 | 规范版本 | 对齐已发布的 **v0.3.0** 与未发布的 **+ 原生新建增量**（2026-12-20；工作树） |
 | 状态 | 已实现行为的工程契约；用于开发、测试、设计验收和下一轮迭代 |
 | 产品背景 | 见 [PRD.md](./PRD.md) |
-| 视觉/交互设计来源 | [Figma · DSH Tab Workspace · 多标签工作区设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)，设计快照 v0.2.0 · 2026.12；已确认的 [05 · + 新建终端与浏览器提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) |
+| 视觉/交互设计来源 | [Figma · DSH Tab Workspace · 多标签工作区设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)，设计快照 v0.2.0 · 2026.12；按用户反馈修订的 [05 · + 新建终端与浏览器提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) |
 | 代码基数 | `package.json` v0.3.0；`src/` + 生成的 `client.js`（工作树含尚未发布的 + 原生新建增量） |
 | 配套验证 | [VERIFICATION.md](./VERIFICATION.md) · [COMPATIBILITY.md](./COMPATIBILITY.md) · [ARCHITECTURE.md](./ARCHITECTURE.md) |
 
@@ -22,7 +22,7 @@
 | active | 当前标签；MUST 存在于 `tabs`，并在 DSH 切换完成后与 layout 活动面板一致。 |
 | live main | 当前 `ctx.slots.entriesOfSlot('main')` 中 `options.key` 为字符串的集合。 |
 | 目录 / catalog | 可显示标签与 `+` 选择器的元数据投影，来自 main + `sidebar.panellist` 槽位。 |
-| 原生动作 / nativeActions | `+` 菜单中由 DSH 右侧栏 guide 提供的新建终端 / 新建浏览器动作，不是主标签。 |
+| 原生动作 / nativeActions | `+` 菜单中由 DSH guide 暴露的新建终端 / 新建浏览器入口；选择后创建中间标签栏的真实主标签，不是右侧栏标签。 |
 | 关闭历史 / closedStack | 仅当前运行内存的 LIFO id 列表，最多 25 项，不持久化。 |
 | 运行中 / running | DSH 客户端状态 `SessionStatus.running === true`，或未知状态时会话摘要 `running === true`；不是未读、失败或待用户交互的同义词。 |
 | 当前会话 | `sessions.list` 中 `retainedBy.mainView > 0` 的会话；固定 Chat 标签跟随它。 |
@@ -112,8 +112,8 @@
 | `getCatalog()` | 每次调用重新计算 | 返回 `{ metadata: Map<id,{label,icon}>, panelMetadata: [{id,label,icon,order,sequence}] }`。 |
 | `subscribe(fn)` / `getSnapshot()` | `useSyncExternalStore` 接口 | 订阅 emit 通知；返回冻结 snapshot。活动变化也会 emit。 |
 | `isTabRunning(id)` | 只读 | 当前是否为 Chat 且当前会话树在运行；见 §3.1。 |
-| `openNativeAction(kind, {shellPath}?)` | `kind` 为 `terminal`/`browser` 且对应 DSH guide `new` 存在 | 委托 DSH 右侧栏原生动作；成功返回 true。不从 tabs/关闭历史/持久化写入主标签。见 §3.2。 |
-| `loadNativeShells(signal)` | 可选 `webTerminals.launchShells(sessionId, signal)` | 返回 DSH 的 `{shells,selectedShell}`；缺服务/无会话时 reject。 |
+| `openNativeAction(kind, {shellPath? , url?, replaceId?})` | `kind` 为 `terminal`/`browser`、guide `new` 存在且 DSH 原生 body 可用 | 分配 live-only main occurrence；注册动态 main→加入 tabs/active→selectPanel。成功 true。见 §3.2。 |
+| `loadNativeShells(signal)` | 可选 `webTerminals.launchShells(sessionId, signal)` | 返回 DSH 的 `{shells,selectedShell}` 供 `+` Shell 子菜单使用；缺服务/无会话时 reject。 |
 
 `closePanel(tabs, active, id)` 的纯规则：
 
@@ -144,16 +144,16 @@
 
 ### 3.2 + 菜单的新建终端 / 新建浏览器（v0.3.0 之后；工作树未发布）
 
-设计来源为已确认的 [提案页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)。该增量只把入口放进 `+` 菜单；终端与浏览器本体、生命周期与所有权仍在 DSH 的右侧栏。
+设计来源为经用户纠正后的 [05 提案页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)：动作仍是 DSH 原生的终端/浏览器，但新标签必须出现在**中间内容区顶部的标签栏**并占中间内容区，不打开右侧栏，也不为显示它切换回 Chat。本文以纠正后的契约为准。
 
-- **发现**：仅当 `ctx.sidebarRightTabs.get(kind).guide` 存在 `id === 'new'`，且 `ctx.sidebarRight` 暴露可用导航方法时，`nativeActions` 才列出该 kind（固定支持 `terminal`、`browser`）。无该 guide 的 side kind 不显示对应行；Web profile 默认关闭 Browser guide 时浏览器行隐藏。该结果不硬编码 DSH 版本，不写 tabs、关闭历史或存储。
-- **快捷键**：从 `ctx.shortcuts.catalog.getSnapshot()` 按 `terminal.new` / `browser.new` 读取 DSH 当前有效绑定 `keys` 与 `aria`；数组按序拼接显示，`aria-keyshortcuts` 使用 DSH 提供的 `aria`。没有 keys 时不显示提示。订阅 `sidebarRightTabs` 与 `shortcuts.catalog`，guide 或有效键位变化时发出新 snapshot。
-- **打开**：`openNativeAction(kind, options)` 先取当前会话：首选 `sidebarRight.mounted.getSnapshot()`，否则 `uiSession.adapter.current.getSnapshot().key`，再退到 `sessions.list` 中 `retainedBy.mainView > 0` 的会话；无会话返回 false。DSH 只在 Chat 主内容显示时挂载右侧栏（`sidebarRight.mounted` 未设置），所以若当前是全局面板标签，先通过 `chooseTab('conversation')`（即 `layout.selectPanel(null)`）回到 Chat，再捕获同一会话的目标；主标签列表不增删（活动项变为既有 Chat，持久化遵循既有 active 逻辑）。
-- **同源路径**：有当前右侧栏目标且非显式 Shell 路径时，调用 `sidebarRight.openTabFromTarget(kind, target)`；它沿用原生替换 active guide、聚焦点击目标与把新标签加进当前 dock 的规则。需要显式 `shellPath` 时先调 `webTerminals.selectShell(path)`，再通过 `sidebarRight.openTabIn(sessionId, 'terminal', { params: { shellPath }, paneId?, replaceTab? })`（若捕获到 dock 目标/active guide，则沿用其 pane 与 guide 替换）。若目标在切换 Chat 后仍未发布，则回退到同一个 `openTabIn(sessionId, kind, placement)`；不得调用 `selectPanel(kind)` 或向主 tabs 写入。成功返回 true；服务/调用异常被捕获并返回 false。
-- **每次新建**：两个 kind 在 DSH 中都是 `multiple:true`，每次原生动作新增一个独立右侧栏标签；不显示「已打开」，不聚焦复用现有同名标签，也不写 Tab Workspace 的 `localStorage`。只有右侧栏原生布局状态归 DSH 管理。
-- **Shell 子菜单**：终端行在名称后保留独立 `.dsh-tabw-shellToggle`（`aria-label=选择 Shell`、`aria-haspopup=menu`、`aria-expanded`、`aria-controls`）。打开时以新的 `AbortController.signal` 调 `webTerminals.launchShells(sessionId, signal)`：loading → ready 或 failed。ready 逐项显示 DSH 的 shell 名称（`role=menuitemradio`、`aria-checked`，selectedShell 标 ✓）；点击 shell 后调用 `selectShell(path)` 并以该 `params.shellPath` 新建终端。failed 显示 `Shell 列表加载失败` 与「重试」；空列表显示空态。关闭子菜单、关闭 picker 或卸载组件会 abort 进行中的请求。
-- **与 picker 的层叠**：有 Reopen 时仍在最顶；其下 separator →「右侧栏新建」组（最多终端行、Shell 子菜单、浏览器行）→ separator → 全局面板行。没有 nativeActions 时保持原顺序与旧 hint。菜单打开聚焦首个 `.dsh-tabw-menuItem`（有 Reopen 时即它，否则首个可用 native 动作，再否则首面板）；`↑/↓/Home/End` 的查询集合是 `.dsh-tabw-menuItem, .dsh-tabw-shellToggle`。打开 Shell 子菜单后焦点移到 selected shell（或首个 shell / Retry）；子菜单内 ↑/↓/Home/End 循环选项。第一次 Esc 只关闭 Shell 子菜单并回到箭头，第二次 Esc 关闭 picker 回到 `+`。子菜单打开时终止事件冒泡到主菜单的键盘处理。选中 shell/主按钮后 picker 关闭并交给 DSH 原生焦点规则。点击终端行文字、图标或空白区域（wrapper）均触发主点击；点击箭头/子菜单不会触发主点击。
-- **错误与边界**：缺 `sidebarRight`、`sidebarRightTabs`、`shortcuts`、`webTerminals` 时对应能力安全降级（行隐藏、无快捷键或只读默认动作）；`launchShells`/`openTab*`/服务读取抛错不破坏标签栏。不会推断其他 kind，也不会读取会话正文。
+- **发现**：仅当 `ctx.sidebarRightTabs.get(kind).guide` 存在 `id === 'new'` 且 DSH 的侧栏 tab body 注册可用时，`nativeActions` 才列出该 kind（固定支持 `terminal`、`browser`）。Web profile 默认关闭 Browser guide 时浏览器行隐藏。nativeActions 只发布 kind/keys/aria/hasShellMenu；不写 tabs、关闭历史或存储。
+- **快捷键**：从 `ctx.shortcuts.catalog` 按 `terminal.new`/`browser.new` 读取当前有效绑定；订阅 guide 与 catalog 变化。
+- **真正的主标签**：`openNativeAction(kind,options)` 通过 `native-tabs.js` 创建唯一 id（`tabw:terminal:N`/`tabw:browser:N`）并读取 `ctx.slots.entriesOfSlot('sidebar.right.pane.tab')` 中 DSH 自己注册的 terminal/browser body。它为这一次性 occurrence 调用 `ctx.slots.register({ name:'main', key:id }, Panel)`，取得 DSH 的 root-scoped keyed 主面板；再加入本插件的 `tabs` 并设 `active=id`，调 `ctx.layout.selectPanel(id)`。因此新标签在**本插件顶部中间标签栏**立即成为 active，并显示在该标签下方的中间内容区。成功 true；缺 body、注册失败或异常 false。已有全局面板标签被保留且不会改选 Chat；只在容量满时按原有规则淘汰最旧可关闭面板。
+- **原生 body 复用**：动态主面板的 `Panel` 直接渲染 DSH 已注册的终端/浏览器 body，并给出与 DSH 侧栏槽位等价的 props。终端用 `webTerminals.view(sessionId,id,contentId,undefined,shellPath)` 得到真实 `TerminalView`；提供 `useTabInfo`（本标签 id/AbortSignal/actions）、`useTerminal`（绑定 view.state）、`useTheme`（DSH theme）、`view(key)` 与 `sidebarTerminal` translator。浏览器调用其已注册 body 的 `inject(sessionId, store.actions)` 得到 DSH 的原生 controller，提供 `useBrowserState`（keyed browserState）、`useStore`、`mount/loadUrl/...`、`actions`、`useTabInfo` 与 `sidebarBrowser` translator；优先使用 DSH 渲染器活的 session store，无法取得时用同接口的局部 live store。body 的“新建/取消/打开链接”通过 `tab.actions` 回到宿主，为中间标签新增对应 occurrence。
+- **标签与生命周期**：新标签显示本地化「终端」/「浏览器」名称和图标，无「已打开」状态；每次点击独立新增一个中间标签。它和普通标签共用 tabs 顺序、active、切换、拖拽和关闭规则。原生标签是 **live-only**：`persist()` 过滤它们并把 active 按 Chat 保存；初始化不接受存储中的原生 id；`recordClosed`/reopen 忽略它们，所以刷新后不会出现幽灵标签。关闭（×、Delete、中键、批量关闭）或宽限期 prune 移除 occurrence 时：abort 该标签的 signal、`webTerminals.close(...)`（终端）或让原生 controller 释放（浏览器）、注销对应 main 条目；`stop()` 清理全部并恢复被临时包装的服务。终端保留：临时包装 `webTerminals.retainTabs` 把 DSH 原始侧栏 terminal 列表与主标签 terminal 列表合并，避免下一次侧栏布局变化释放主终端的 hold；关闭标签/停用时恢复原始方法。
+- **Shell 子菜单**：终端行的独立 `.dsh-tabw-shellToggle`（aria-label=选择 Shell、aria-haspopup=menu、aria-expanded、aria-controls）打开时用新的 AbortController.signal 调 `webTerminals.launchShells(sessionId,signal)`：loading → ready/failed；ready 显示 shell 名（role=menuitemradio、aria-checked、selectedShell ✓）；选择后调用 `selectShell(path)` 并把 shellPath 传给 `view`。failed 显示「Shell 列表加载失败」+ 重试；空列表显示空态；关闭子菜单、picker 或卸载会 abort。Shell 菜单只影响**中间终端标签**的创建参数，不打开侧栏终端。
+- **与 picker 的层叠**：有 Reopen 时仍最顶；其下 separator →「新建内容」组（终端主行、Shell 箭头、浏览器行）→ separator → 全局面板行。无 nativeActions 时保持旧顺序/hint。菜单打开聚焦首个 `.dsh-tabw-menuItem`（有 Reopen 即它，否则首个 native 动作，再否则首面板）；↑/↓/Home/End 查询集是 `.dsh-tabw-menuItem, .dsh-tabw-shellToggle`。Shell 子菜单内 ↑/↓/Home/End 循环；第一次 Esc 关闭子菜单并把焦点还给箭头，第二次 Esc 关闭 picker 回 +。点击行 wrapper 空白也触发主点击；箭头/子菜单不冒泡为主点击。主按钮/浏览器 action 或 Shell 选项成功后关闭 picker。**不调用 sidebarRight.openTabFromTarget/openTabIn/openTab，不因原生动作切换 Chat，不向右侧栏添加标签。**
+- **错误与边界**：缺 guide/快捷键/可选 webTerminals 时安全降级；main 注册或原生 body 渲染异常由错误边界/localized unavailable 兜底，不影响条栏与 DSH。原生 body 复用依赖 DSH 0.3.0-rc.4 实际内部接口（sidebar.right.pane.tab、`sidebarRightTabs`、`webTerminals`、theme/locale、浏览器 store），需在升级时按兼容性事件回归；DSH Web 默认关闭 Browser guide，原生 Desktop 对增量尚未复测。
 
 ## 4. 目录、排序与本地化
 
@@ -220,7 +220,8 @@ overlay slot
 | `+` 按钮 | 28×28；radius7；居中；`aria-expanded` 表达开合。 |
 | picker | 绝对定位 top calc(100%+4)，right0；宽280；padding6；radius12；border 1px；max-height `min(440px, calc(100vh - 96px))`；可滚动；阴影 0 12px 32px rgba(0,0,0,.18)+0 2px 6px rgba(0,0,0,.08)。 |
 | picker 标题/提示 | heading 12px/600，hint 11px，menu item padding8，图标16，菜单文字13px。 |
-| 原生新建组（未发布） | `.dsh-tabw-menuSection` 11px/600、`border-selected` 色；`.dsh-tabw-actionRow` 高32、radius8，hover/focus-within 使用现有交互底色；`.dsh-tabw-shortcut` 11px 三级文字靠右；终端 Shell 触发为 20×32 的独立按钮。 |
+| 原生新建组（未发布） | `.dsh-tabw-menuSection` 11px/600、`border-selected` 色；`.dsh-tabw-actionRow` 高32、radius8，hover/focus-within使用现有交互底色；`.dsh-tabw-shortcut` 11px三级文字靠右；终端Shell触发为20×32独立按钮。 |
+| 原生主标签与内容（未发布） | 新标签沿用普通标签样式，使用本地化「终端/浏览器」及既有 Terminal/Browser 图标，可关闭；对应 DSH main 面板渲染真实终端/浏览器 body 于36px条下方，body 失败的 `.dsh-tabw-nativeFallback` 居中三级文字 role=alert。 |
 | Shell 子菜单（未发布） | 容器 margin 2px 8px 4px、padding4、border1、radius8、layer-2 底色与轻阴影；状态文字11px；每项焦点底色沿用 `interactive-bg-hover`，selected 为600并带强调色✓。 |
 | 右键菜单 | fixed z45；min-width200；padding6；radius12；border1；title/label 13px；每项 padding8px 10px；white-space nowrap。 |
 | 动效 | 标签 background/color transition 120ms ease；运行环旋转 0.85s linear infinite；`prefers-reduced-motion: reduce` 时标签 transition none、spinner animation none。 |
@@ -273,10 +274,10 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 ### 6.3 `+` 选择器
 
 - 点 `+` 切换开合；打开时关闭上下文菜单；反之右键/拖动也关闭 picker。
-- 顺序：`hasClosedTab` 时先是「重新打开关闭的标签页」+ separator；接着是「右侧栏新建」组（仅当 `nativeActions` 有项：新建终端 [Shell 触发] → 新建浏览器）；有全局面板行时再 separator；最后 `panelMetadata` 按 sidebar 原顺序。每面板行：图标 + 本地化 label；若已在 tabs 显示 `已打开/Open`，点击仍可调用 chooseTab 但不会新增。
+- 顺序：`hasClosedTab` 时先是「重新打开关闭的标签页」+ separator；接着是「新建内容」组（仅当 `nativeActions` 有项：新建终端 [Shell 触发] → 新建浏览器）；有全局面板行时再 separator；最后 `panelMetadata` 按 sidebar 原顺序。每面板行：图标 + 本地化 label；若已在 tabs 显示 `已打开/Open`，点击仍可调用 chooseTab 但不会新增。
 - 原生动作行的 label 为「新建终端 / 新建浏览器」；没有 `已打开` 状态，`aria-current` 不设置。空态只在没有面板行且没有原生动作时显示；有原生动作但无面板时不塞入无意义空态。
 - 打开后聚焦首个 `.dsh-tabw-menuItem`（有历史时即重开行，否则首 native 动作，再否则首面板行）；`↑/↓/Home/End` 的集合含主菜单项与 `.dsh-tabw-shellToggle`；Esc 由 document capture 处理：若 Shell 子菜单开着先只关它并把焦点还给箭头，否则关闭 picker 并回 `+`；`pointerdown` 在 actions 外时关闭。`aria-haspopup=menu`、`aria-expanded`、打开时 `aria-controls=dsh-tabw-picker`。菜单容器 id=`dsh-tabw-picker`、`role=menu`、`aria-label=pickerHeading`。
-- 原生终端行的主按钮与 Shell 箭头是独立可聚焦控件；wrapper 空白区域也可触发主点击但不会与箭头/子菜单点击重复。主按钮/浏览器 action 点击成功时关闭 picker 并调用 §3.2 的 native 动作；失败时不关闭以便重试。原生动作不改 `tabs`、`active` 列表、持久化或顶部标签内容；在全局标签上触发时按 §3.2 回 Chat 显示右侧栏。
+- 原生终端行的主按钮与 Shell 箭头是独立可聚焦控件；wrapper 空白区域也可触发主点击但不会与箭头/子菜单点击重复。主按钮/浏览器 action 点击成功时关闭 picker 并调用 §3.2 的 native 动作；失败时不关闭以便重试。成功动作会立即在顶部中间标签栏新增并激活对应的「终端/浏览器」标签，并在中间内容区显示 DSH 原生界面；不打开右侧栏、不切回 Chat，不丢已有标签。原生标签 live-only：不写持久化，不进重开历史；关闭它按普通标签选择邻项并清理资源。
 - Shell 子菜单是 `+` picker 内的独立 `role=menu`；其 `↑/↓/Home/End` 只在自己选项里循环，打开时由 DSH 的 `selectedShell`（或首个可用项/Retry）接焦点；加载/失败/空态与请求取消见 §3.2。
 - **已知焦点缺口（截至 v0.3.0）**：点击面板行或重开行只 `setPickerOpen(false)` 并触发切换/恢复，没有安排选择后的焦点交接。focus 原在 `role=menuitem` 上，菜单卸载后 `document.activeElement` 通常变为 `document.body`（jsdom 复现）；仅 Esc 路径明确回到 `+`。因此“选择后是否/何时聚焦新 active 标签或回到 `+`”是下一补丁待修项，PRD G5/FR-10 未完全达成。
 
@@ -335,7 +336,7 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 - `resolveLabel` 对 thunk 求值并捕获抛错；icon boundary 单独兜底；未知面板 id 用 id + 通用图标。
 - 不发起网络请求、无遥测、无新增会话内容/凭据/文件访问；本地只保存 `localStorage['dsh.tabworkspace.v1']` 的 JSON `{ tabs, active }`（面板 id/顺序/活动 id），不保存 URL、会话内容或其他键。
 - 运行指示只读 Client 内存中的 `sessions.list` 与 `uiSession.sessionStatus` 快照（当前会话身份、running 布尔、可达子智能体目录的 id/mode/状态）；不读取消息正文、不写标签存储、不调用 Host 工具，不增加数据面。
-- 原生新建动作只读 DSH 的 tab guide、有效快捷键、右侧栏挂载/目标与 shell 列表，只调用 DSH 自己的 `openTabFromTarget`/`openTabIn`/`selectShell`；不自行创建终端/浏览器、不新增网络请求或存储键，不读取消息内容。
+- 原生新建动作只读 DSH 的 tab guide、有效快捷键、原生 body 的 controller/theme/locale 数据、shell 列表和当前会话；动态注册一个临时 main 面板并通过 DSH 自己的终端/浏览器服务创建和管理内容。不自行实现终端仿真或浏览器引擎，不新增网络请求、持久化键或遥测，不读取消息内容。原生标签不进入 localStorage（保存时过滤）。
 - 安全报告走 [SECURITY.md](../SECURITY.md) 的 GitHub 私密咨询；依赖保持最小化：运行时只有宿主模块表提供的 React；构建使用 esbuild，UI 测试使用 React 18 与 jsdom，都是不进入发布运行包的 devDependencies。
 
 ## 9. 视觉/行为验收清单（可由测试或人工执行）
@@ -353,13 +354,13 @@ Figma 规定五种互斥且可达的视觉状态：`默认 DEFAULT`、`悬停 HO
 | AC-09 | 关面板 X 后从 `+` 重开；反复关/手动开 | 最近关先恢复并激活；手动重开清历史；25 栈不被垃圾占满。 | controller |
 | AC-10 | 打开 45 个不同 id；在满额重开 | 内存与存储均40、Chat第一、新 active保留、最旧面板回关闭历史。 | state + controller |
 | AC-11 | 持久化刷新（有 main 注册、宿主启动 Chat） | 打开集合/顺序/上次 active 恢复；不存在项宽限后清理。 | controller + UI-8 + DSH Web 手测 |
-| AC-12 | Node 20/22/24 + CI | 59 项测试通过；`client.js` 与源一致；npm pack dry-run 成功。 | verify/CI：14 state + 22 controller + 4 layout + 2 bundle + 17 view |
+| AC-12 | Node 20/22/24 + CI | 60 项测试通过；`client.js` 与源一致；npm pack dry-run 成功。 | verify/CI：14 state + 23 controller + 4 layout + 2 bundle + 17 view |
 | AC-13 | 当前会话 running true → false；仅 completionUnread/Failed/pendingInteraction 或 unknown；切到另一 running/idle 会话；父/子 idle 但直接或更深层的可到达子智能体 running→false；external/迁移阻塞分支/环；Chat active/inactive | running true 时仅 Chat 出现 `.dsh-tabw-spinner`/`data-running`/`aria-busy`，后台 Chat 保留；递归后代算运行，external 与带环 catalog 安全忽略，停止/完成/未知/其他会话不转；显式 false 覆盖 stale summary；无持久化或 tab 顺序改动。UI CSS 含 keyframes、无限线性旋转及 reduced-motion animation none。 | controller 运行状态4项 + view UI-running 2项；真实 DSH Web 0.3.0 idle 加载另见 VERIFICATION |
-| AC-14 | DSH sidebar 暴露 terminal/browser guide；`+` 打开；用主行、Shell 箭头→选择 bash、Escape、注册/快捷键变化；在全局面板标签触发 | 「右侧栏新建」组在恢复之后、面板列表之前；两 action 及动态快捷提示、无「已打开」；终端/浏览器多次动作均生成本地右侧栏标签且不改主 tabs/持久化；显式 shell 传 `shellPath`；loading/failed/Retry/空态可用且关闭会 abort；Esc 先子菜单后 picker；无对应 guide/快捷键时隐藏相应行/提示；从全局面板触发先回 Chat 以显示右侧栏。 | controller native 3项 + view 原生/Shell 7项；真实 DSH Web 0.3.0-rc.4 Chromium 实测见 VERIFICATION |
+| AC-14 | DSH sidebar 暴露 terminal/browser guide 且原生 body 可用；`+` 打开；用主行、Shell 箭头→选择 bash、Escape、注册/快捷键变化；在全局面板标签触发；关闭并刷新 | 顶部中间标签栏立即出现并激活「终端/浏览器」真实主标签，中间内容区显示对应 DSH 原生 body（不是右侧栏）；可独立新建多个；关闭注销 main 并清理/保留正确终端；live-only 标签不写持久化、放宽限期 prune 不进关闭历史，刷新无幽灵；全局面板 active 时新标签追加不切回 Chat；loading/failed/Retry/abort 与快捷键降级保持。 | controller native 3项（其中新增 live-only reload）+ view 原生/Shell 测试；真实 DSH Web 0.3.0-rc.4 Chromium 实测见 VERIFICATION |
 
 ## 10. 设计—实现差异登记（截至 v0.3.0 + 未发布增量）
 
-> Figma 的原快照标注的是已实现的 v0.2.0 行为，设计日期 2026.12；[05 提案页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) 已确认并进入未发布实现。以下差异不阻止当前发布，但下一轮设计/实现同步时应消除或正式接受。
+> Figma 的原快照标注的是已实现的 v0.2.0 行为，设计日期 2026.12；[05 提案页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) 已确认并进入未发布实现，随后按用户反馈将终端/浏览器标签修正为在中间标签栏打开（同页修订版）。以下差异不阻止当前发布，但下一轮设计/实现同步时应消除或正式接受。
 
 | 项目 | Figma 标注 / 设计意图 | v0.3.0 实现 | 处置建议 |
 |---|---|---|---|

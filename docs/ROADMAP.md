@@ -4,7 +4,7 @@ This roadmap is directional, not a promise of dates. Priorities change with beta
 
 ## 0.4.x — + native actions (unreleased, current working tree)
 
-- The approved [Figma proposal 05](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) adds a right-sidebar group in `+`: New terminal (with DSH Shell list) and New browser. It delegates to DSH's native sidebar actions, shows effective shortcuts only when present, creates no main tab, and returns to Chat from a global-panel tab so DSH can show its right sidebar.
+- The [Figma proposal 05](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) (revised after user review) adds a New content group in `+`: New terminal (with DSH Shell list) and New browser create real tabs in the **central strip**, backed by dynamic DSH main panels and DSH's own terminal/browser body renderers. Shortcut hints use effective DSH bindings only. Native tabs are live-only, independent, switch/reorder/close like other tabs and never return to Chat or open in the right sidebar.
 - Follow-up: release this increment (version, changelog promotion, npm provenance), then complete real Desktop and live model-turn verification.
 - Follow-up from 0.3.0 review: fix keyboard focus after choosing a `+` picker panel row or Reopen, and consider a Figma state for the running ring.
 

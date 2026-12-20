@@ -73,6 +73,12 @@ function makeNativeHarness(options = {}) {
   const openCalls = [];
   const shellsCalls = [];
   const shellSelections = [];
+  const terminalViews = [];
+  const terminalCloses = [];
+  const browserInjectCalls = [];
+  const browserMounts = [];
+  const retainCalls = [];
+  let nextTerminalId = 0;
   let shellLoader = options.launchShells;
   let shellRequests = 0;
   let mountedId = options.mounted === undefined ? 'session-main' : options.mounted;
@@ -100,6 +106,20 @@ function makeNativeHarness(options = {}) {
       subscribe(listener) { catalogListeners.add(listener); return function () { catalogListeners.delete(listener); }; }
     }
   };
+  const browserInjected = {
+    keyedHooks: { browserState() { return undefined; } },
+    mount(request) { browserMounts.push(request); return function () {}; },
+    loadUrl() {}, restore() {}, goBack() {}, goForward() {}, reload() {}, setSandbox() {}, dispose() { return Promise.resolve(); }, rebind() {}
+  };
+  const terminalBodyEntry = {
+    options: { key: '@deepseek-ai/dsh-client-ui-sidebar-terminal' }, locale: 'sidebarTerminal',
+    component: function FakeTerminalBody(props) { return React.createElement('div', { 'data-fake-native-body': 'terminal', 'data-has-hooks': String(typeof props.useTerminal === 'function' && typeof props.useTheme === 'function' && typeof props.view === 'function') }); }
+  };
+  const browserBodyEntry = {
+    options: { key: '@deepseek-ai/dsh-client-ui-sidebar-browser' }, locale: 'sidebarBrowser', store: {},
+    inject(sessionId, actions) { browserInjectCalls.push({ sessionId, actions }); return browserInjected; },
+    component: function FakeBrowserBody(props) { return React.createElement('div', { 'data-fake-native-body': 'browser', 'data-has-hooks': String(typeof props.useBrowserState === 'function' && typeof props.useStore === 'function' && typeof props.mount === 'function') }); }
+  };
   const webTerminals = {
     launchShells(sessionId, signal) {
       shellsCalls.push({ kind: 'launchShells', sessionId, signal });
@@ -110,11 +130,23 @@ function makeNativeHarness(options = {}) {
         selectedShell: options.selectedShell ?? '/bin/zsh'
       });
     },
-    selectShell(path) { shellSelections.push(path); shellsCalls.push({ kind: 'selectShell', path }); }
+    selectShell(path) { shellSelections.push(path); shellsCalls.push({ kind: 'selectShell', path }); },
+    view(sessionId, key, contentId, terminalId, shellPath) {
+      const view = {
+        id: 'host-terminal-' + (++nextTerminalId),
+        state: { getSnapshot() { return { phase: 'idle', writable: false }; }, subscribe() { return function () {}; } },
+        mount() { return function () {}; }, connect() {}, refresh() { return Promise.resolve(); }
+      };
+      terminalViews.push({ sessionId, key, contentId, terminalId, shellPath, view });
+      return view;
+    },
+    close(sessionId, key, contentId, terminalId) { terminalCloses.push({ sessionId, key, contentId, terminalId }); },
+    retainTabs(tabs) { retainCalls.push(Array.isArray(tabs) ? tabs.map(function (tab) { return { sessionId: tab.sessionId, tabId: tab.tabId, contentId: tab.contentId, kind: tab.kind }; }) : tabs); }
   };
   return {
     services: { sidebarRight, sidebarRightTabs, shortcuts, webTerminals },
-    openCalls, shellsCalls, shellSelections,
+    bodyEntries: [terminalBodyEntry, browserBodyEntry],
+    openCalls, shellsCalls, shellSelections, terminalViews, terminalCloses, browserInjectCalls, browserMounts, retainCalls,
     setKinds(next) { kinds = next.slice(); for (const listener of Array.from(registryListeners)) listener(); },
     setCatalog(next) { catalog = next.slice(); for (const listener of Array.from(catalogListeners)) listener(); },
     setShellLoader(next) { shellLoader = next; },
@@ -138,6 +170,8 @@ async function createHarness(options = {}) {
   const layoutListeners = new Set();
   const mainListeners = new Set();
   const sidebarListeners = new Set();
+  let dynamicMain = [];
+  function emitMain() { for (const listener of Array.from(mainListeners)) listener(); }
   const selectCalls = [];
   const effects = [];
   let registered = null;
@@ -194,7 +228,8 @@ async function createHarness(options = {}) {
     },
     locale: {
       register() { return function () {}; },
-      subscribe() { return function () {}; }
+      subscribe() { return function () {}; },
+      bind() { return function (key) { return zh[key] || en[key] || key; }; }
     },
     slots: {
       inject(name, callback) {
@@ -202,8 +237,17 @@ async function createHarness(options = {}) {
         unregister = callback();
       },
       register(entryOptions, component) {
+        if (entryOptions && entryOptions.name === 'main') {
+          const entry = { options: entryOptions, component: component };
+          dynamicMain.push(entry);
+          emitMain();
+          return function () {
+            dynamicMain = dynamicMain.filter(function (item) { return item !== entry; });
+            emitMain();
+          };
+        }
         registered = { options: entryOptions, component };
-        return function () { registered = null; };
+        return function () { if (registered && registered.options === entryOptions) registered = null; };
       },
       subscribe(key, listener) {
         const set = key === 'main' ? mainListeners : key === 'sidebar.panellist' ? sidebarListeners : null;
@@ -211,8 +255,9 @@ async function createHarness(options = {}) {
         return function () { if (set) set.delete(listener); };
       },
       entriesOfSlot(key) {
-        if (key === 'main') return main.map(function (id) { return { options: { key: id } }; });
+        if (key === 'main') return main.map(function (id) { return { options: { key: id } }; }).concat(dynamicMain);
         if (key === 'sidebar.panellist') return sidebar;
+        if (key === 'sidebar.right.pane.tab' && nativeHarness) return nativeHarness.bodyEntries;
         return [];
       }
     },
@@ -266,6 +311,7 @@ async function createHarness(options = {}) {
 
   const harness = {
     ctx, runtime, root, selectCalls, native: nativeHarness,
+    get mainRegistrations() { return dynamicMain; },
     get container() { return document.getElementById('root'); },
     wrappers() { return Array.from(document.querySelectorAll('.dsh-tabw-tab')); },
     tabButtons() { return Array.from(document.querySelectorAll('[role="tab"]')); },
@@ -551,14 +597,14 @@ test('UI — a fresh mount restores the persisted tabs and active panel from loc
   assert.deepEqual(restored.selectCalls, ['plugins'], 'saved active panel is re-selected through DSH layout');
 });
 
-test('UI — + picker groups native terminal/browser actions before panels and exposes effective shortcuts', async function (t) {
+test('UI — + picker groups central terminal/browser actions before panels and exposes effective shortcuts', async function (t) {
   const h = await createHarness({ native: true });
   t.after(function () { return h.dispose(); });
   const add = h.container.querySelector('.dsh-tabw-add');
   await h.click(add);
   const picker = h.container.querySelector('#dsh-tabw-picker');
-  assert.equal(picker.querySelector('.dsh-tabw-pickerHint').textContent, '左侧面板，或新建右侧栏工具');
-  assert.equal(picker.querySelector('.dsh-tabw-menuSection').textContent, '右侧栏新建');
+  assert.equal(picker.querySelector('.dsh-tabw-pickerHint').textContent, '左侧面板，或新建终端与浏览器');
+  assert.equal(picker.querySelector('.dsh-tabw-menuSection').textContent, '新建内容');
   let rows = Array.from(picker.querySelectorAll('.dsh-tabw-menuItem'));
   assert.deepEqual(rows.map(function (row) { return row.querySelector('.dsh-tabw-menuLabel').textContent; }), ['新建终端', '新建浏览器', '自动化任务', '插件', 'Figma']);
   assertFocus(rows[0], 'the first native action receives focus when there is no closed history');
@@ -606,51 +652,64 @@ test('UI — restore stays first with the native group before global panels', as
   assertFocus(rows[1], 'native terminal follows restore');
 });
 
-test('UI — native terminal and browser rows call DSH and leave main tabs intact', async function (t) {
+test('UI — New terminal and New browser become visible active tabs in the central strip with registered main panels', async function (t) {
   const h = await createHarness({ native: true });
   t.after(function () { return h.dispose(); });
   const add = h.container.querySelector('.dsh-tabw-add');
   await h.click(add);
   await h.click(h.container.querySelector('[data-dsh-tabw-action="new-terminal"]'));
-  assert.equal(h.native.openCalls.length, 1);
-  assert.equal(h.native.openCalls[0].method, 'openTabFromTarget');
-  assert.equal(h.native.openCalls[0].kind, 'terminal');
-  assert.equal(h.native.openCalls[0].target.sessionId, 'session-main');
+  assert.equal(h.native.openCalls.length, 0, 'the right-sidebar open methods are not used');
   assert.equal(h.container.querySelector('.dsh-tabw-picker'), null);
-  assert.deepEqual(h.labels(), ['对话']);
-  assert.equal(h.activeLabel(), '对话');
-  assert.equal(h.stored(), null, 'a native action from Chat does not write tab state');
+  assert.deepEqual(h.labels(), ['对话', '终端']);
+  assert.equal(h.activeLabel(), '终端');
+  const terminalId = h.runtime.getSnapshot().tabs[1];
+  assert.equal(h.runtime.getSnapshot().active, terminalId);
+  assert.equal(h.mainRegistrations.length, 1, 'a dynamic main panel backs the new central tab');
+  assert.equal(h.mainRegistrations[0].options.key, terminalId);
+  assert.equal(h.native.terminalViews.length, 1);
+  assert.equal(h.native.terminalViews[0].sessionId, 'session-main');
+  assert.equal(h.native.terminalViews[0].key, terminalId);
+  assert.equal(h.native.terminalViews[0].shellPath, undefined);
+  assert.deepEqual(h.stored(), { tabs: [CONVERSATION], active: CONVERSATION }, 'native terminal is live-only, not persisted');
 
   await h.selectPanel('plugins');
   await h.selectPanel('tasks');
-  const before = h.runtime.getSnapshot();
+  assert.deepEqual(h.labels(), ['对话', '终端', '插件', '自动化任务']);
+  assert.equal(h.activeLabel(), '自动化任务');
   await h.click(add);
   await h.click(h.container.querySelector('[data-dsh-tabw-action="new-browser"]'));
-  assert.equal(h.native.openCalls.length, 2);
-  assert.equal(h.native.openCalls[1].method, 'openTabFromTarget');
-  assert.equal(h.native.openCalls[1].kind, 'browser');
-  assert.equal(h.selectCalls[h.selectCalls.length - 1], null, 'DSH returns to Chat to reveal its native right sidebar');
-  assert.deepEqual(h.labels(), ['对话', '插件', '自动化任务']);
-  assert.equal(h.activeLabel(), '对话');
-  assert.deepEqual(h.runtime.getSnapshot().tabs, before.tabs);
-  assert.equal(h.runtime.getSnapshot().active, CONVERSATION);
-  assert.deepEqual(h.stored(), { tabs: before.tabs, active: CONVERSATION });
+  const snap = h.runtime.getSnapshot();
+  const browserId = snap.tabs[snap.tabs.length - 1];
+  assert.deepEqual(h.labels(), ['对话', '终端', '插件', '自动化任务', '浏览器']);
+  assert.equal(h.activeLabel(), '浏览器', 'new browser is an active tab in the central strip');
+  assert.equal(snap.active, browserId);
+  assert.equal(h.selectCalls[h.selectCalls.length - 1], browserId, 'DSH main selection is the new browser panel, not Chat');
+  assert.equal(h.mainRegistrations.length, 2);
+  assert.equal(h.mainRegistrations[1].options.key, browserId);
+  assert.equal(h.native.browserInjectCalls.length, 1);
+  assert.equal(h.native.browserInjectCalls[0].sessionId, 'session-main');
+  assert.equal(h.native.openCalls.length, 0, 'no right-sidebar tab was opened');
+  assert.deepEqual(h.stored(), { tabs: [CONVERSATION, 'plugins', 'tasks'], active: CONVERSATION }, 'native tabs are omitted while persistent tabs and order remain');
 });
 
-test('UI — native browser still opens for its session if DSH does not publish a mounted right-sidebar target after switching', async function (t) {
+test('UI — native actions launched from a global-panel tab open beside it without switching back to Chat', async function (t) {
   const h = await createHarness({ native: true, active: 'plugins', mounted: null, syncNativeMounted: false });
   t.after(function () { return h.dispose(); });
   assert.deepEqual(h.labels(), ['对话', '插件']);
   assert.equal(h.activeLabel(), '插件');
-  const before = h.runtime.getSnapshot();
   await h.click(h.container.querySelector('.dsh-tabw-add'));
-  assert.ok(h.container.querySelector('[data-dsh-tabw-action="new-browser"]'), 'native actions remain visible on global-panel tabs');
+  assert.ok(h.container.querySelector('[data-dsh-tabw-action="new-browser"]'), 'native actions remain available on global-panel tabs');
   await h.click(h.container.querySelector('[data-dsh-tabw-action="new-browser"]'));
-  assert.equal(h.native.openCalls.length, 1);
-  assert.deepEqual(h.native.openCalls[0], { method: 'openTabIn', sessionId: 'session-main', kind: 'browser', options: {} });
-  assert.deepEqual(h.runtime.getSnapshot().tabs, before.tabs);
-  assert.equal(h.activeLabel(), '对话');
-  assert.equal(h.runtime.getSnapshot().active, CONVERSATION);
+  const snap = h.runtime.getSnapshot();
+  const browserId = snap.tabs[2];
+  assert.equal(snap.active, browserId);
+  assert.deepEqual(h.labels(), ['对话', '插件', '浏览器']);
+  assert.equal(h.activeLabel(), '浏览器');
+  assert.equal(h.selectCalls[h.selectCalls.length - 1], browserId, 'selection moves to the new native main panel, never Chat/null');
+  assert.equal(h.native.openCalls.length, 0);
+  assert.equal(h.mainRegistrations.length, 1);
+  assert.equal(h.mainRegistrations[0].options.key, browserId);
+  assert.deepEqual(h.stored(), { tabs: [CONVERSATION, 'plugins'], active: CONVERSATION });
 });
 
 test('UI — Shell submenu mirrors DSH shell discovery, selection, Escape ordering and abort', async function (t) {
@@ -689,11 +748,15 @@ test('UI — Shell submenu mirrors DSH shell discovery, selection, Escape orderi
   assertFocus(choices[1]);
   await h.click(choices[1]);
   assert.deepEqual(h.native.shellSelections, ['/bin/bash']);
-  assert.equal(h.native.openCalls.length, 1);
-  assert.equal(h.native.openCalls[0].method, 'openTabIn');
-  assert.equal(h.native.openCalls[0].kind, 'terminal');
-  assert.deepEqual(h.native.openCalls[0].options, { params: { shellPath: '/bin/bash' }, paneId: 'pane-main', replaceTab: 'guide-1' });
+  assert.equal(h.native.openCalls.length, 0, 'no right-sidebar action is used');
+  assert.equal(h.native.terminalViews.length, 1);
+  assert.equal(h.native.terminalViews[0].sessionId, 'session-main');
+  assert.equal(h.native.terminalViews[0].shellPath, '/bin/bash');
   assert.equal(h.container.querySelector('.dsh-tabw-picker'), null);
+  assert.deepEqual(h.labels(), ['对话', '终端']);
+  assert.equal(h.activeLabel(), '终端', 'the chosen Shell creates a central Terminal tab');
+  assert.equal(h.mainRegistrations.length, 1);
+  assert.equal(h.mainRegistrations[0].options.key, h.native.terminalViews[0].key);
 });
 
 test('UI — closing the shell submenu aborts an in-flight shell discovery request', async function (t) {

@@ -21,6 +21,7 @@ import {
   reorderTabs,
   isPanelId
 } from './state.js';
+import { createNativeTabsHost, isNativeTabId } from './native-tabs.js';
 
 function defaultStorage() {
   try { return typeof window !== 'undefined' ? window.localStorage : null; } catch (error) { return null; }
@@ -56,7 +57,7 @@ function readService(ctx, name) {
   return undefined;
 }
 
-/** The native sidebar actions that the + menu can mirror without owning their tabs. */
+/** Native DSH tools that the + menu can open as live tabs in this central workspace. */
 const NATIVE_ACTION_DEFS = [
   { kind: 'terminal', shortcutId: 'terminal.new' },
   { kind: 'browser', shortcutId: 'browser.new' }
@@ -93,7 +94,7 @@ function readActiveSessionId(ctx) {
   return undefined;
 }
 
-/** Snapshot of the two native actions that the DSH sidebar currently offers to this client. */
+/** Snapshot of the two native tools whose DSH sidebar guide is currently available. */
 function readNativeActions(ctx) {
   try {
     const sidebar = readService(ctx, 'sidebarRight');
@@ -215,9 +216,12 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   const listeners = new Set();
   let conversationRunning = readConversationRunning(ctx);
   let nativeActions = readNativeActions(ctx);
+  let nativeHost = null;
+  // Native terminal/browser tabs are live occurrences, never restored from a previous window.
+  tabs = tabs.filter(function (id) { return !isNativeTabId(id); });
 
   if (active !== CONVERSATION) {
-    if (tabs.indexOf(active) === -1) tabs = openPanel(tabs, active);
+    if (tabs.indexOf(active) === -1 && !isNativeTabId(active)) tabs = openPanel(tabs, active);
   } else {
     restoreCandidate = resolveRestore(tabs, stored.active, active);
   }
@@ -250,7 +254,11 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
 
   function persist() {
     if (!storage) return;
-    try { storage.setItem(STORAGE_KEY, serializeState(tabs, active)); } catch (error) {}
+    try {
+      const savedTabs = tabs.filter(function (id) { return !isNativeTabId(id); });
+      const savedActive = isNativeTabId(active) ? CONVERSATION : active;
+      storage.setItem(STORAGE_KEY, serializeState(savedTabs, savedActive));
+    } catch (error) {}
   }
 
   function subscribe(listener) {
@@ -322,11 +330,13 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   function syncRegistry() {
     if (stopped) return;
     if (now() - startedAt > graceMs) {
-      const pruned = pruneToLive(tabs, active, liveMainKeys());
-      const changed = pruned.tabs.length !== tabs.length || pruned.active !== active;
+      const before = tabs;
+      const pruned = pruneToLive(before, active, liveMainKeys());
+      const changed = pruned.tabs.length !== before.length || pruned.active !== active;
       if (changed) {
         tabs = pruned.tabs;
         active = pruned.active;
+        disposeRemovedNative(before, tabs);
         persist();
       }
     }
@@ -371,6 +381,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     started = false;
     restoreCandidate = null;
     conversationRunning = false;
+    if (nativeHost) { try { nativeHost.disposeAll(); } catch (error) {} nativeHost = null; }
     if (graceTimer) { clearTimeout(graceTimer); graceTimer = 0; }
     const current = cleanups;
     cleanups = [];
@@ -384,21 +395,33 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     try { ctx.layout.selectPanel(target); } catch (error) {}
   }
 
+  function disposeRemovedNative(before, after) {
+    if (!nativeHost) return;
+    for (let i = 0; i < before.length; i += 1) {
+      const id = before[i];
+      if (after.indexOf(id) === -1 && isNativeTabId(id)) {
+        try { nativeHost.dispose(id); } catch (error) {}
+      }
+    }
+  }
+
   function closeTab(id) {
     const result = closePanel(tabs, active, id);
     if (!result) return;
+    const beforeClose = tabs;
     recordClosed([id]);
     tabs = result.tabs;
     active = result.active;
     persist();
     emit();
     if (result.select !== null) chooseTab(result.select);
+    disposeRemovedNative(beforeClose, tabs);
   }
 
   function recordClosed(ids) {
     for (let i = 0; i < ids.length; i += 1) {
       const id = ids[i];
-      if (!isPanelId(id)) continue;
+      if (!isPanelId(id) || isNativeTabId(id)) continue;
       forgetClosed([id]);
       closedStack.push(id);
     }
@@ -434,12 +457,14 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   function closeOtherTabsFor(id) {
     const result = closeOtherTabs(tabs, active, id);
     if (!result) return false;
+    const beforeClose = tabs;
     recordClosed(result.closed);
     tabs = result.tabs;
     active = result.active;
     persist();
     emit();
     if (result.select !== null) chooseTab(result.select);
+    disposeRemovedNative(beforeClose, tabs);
     return true;
   }
 
@@ -447,12 +472,14 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   function closeRightTabsFor(id) {
     const result = closeTabsToRight(tabs, active, id);
     if (!result) return false;
+    const beforeClose = tabs;
     recordClosed(result.closed);
     tabs = result.tabs;
     active = result.active;
     persist();
     emit();
     if (result.select !== null) chooseTab(result.select);
+    disposeRemovedNative(beforeClose, tabs);
     return true;
   }
 
@@ -472,7 +499,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     let live = null;
     while (closedStack.length > 0) {
       const id = closedStack.pop();
-      if (!isPanelId(id) || tabs.indexOf(id) !== -1) continue;
+      if (!isPanelId(id) || isNativeTabId(id) || tabs.indexOf(id) !== -1) continue;
       if (live === null) live = liveMainKeys();
       if (!live.has(id)) continue;
       const previous = tabs;
@@ -488,69 +515,61 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     return false;
   }
 
+  function ensureNativeHost() {
+    if (nativeHost) return nativeHost;
+    nativeHost = createNativeTabsHost(ctx, {
+      getSessionId: function () { return readActiveSessionId(ctx); },
+      openFromContent: function (kind, childOptions) { return openNativeAction(kind, childOptions || {}); },
+      closeTab: function (id) { closeTab(id); }
+    });
+    return nativeHost;
+  }
+
   /**
-   * Open the DSH-owned terminal/browser tab from the + menu without adding a
-   * main-panel tab. Prefer the native active-target path so a guide tab is
-   * replaced exactly as it is from DSH's own entry; the per-session path keeps
-   * the action usable while another global-panel tab fills the main column.
+   * Create a DSH terminal/browser as a normal tab in the central tab strip.
+   * The native body is mounted through a dynamically registered DSH main slot;
+   * it never opens a right-sidebar tab or moves the active selection to Chat.
    */
   function openNativeAction(kind, options) {
     options = options || {};
     if (kind !== 'terminal' && kind !== 'browser') return false;
-    if (!readNativeActions(ctx).some(function (action) { return action.kind === kind; })) return false;
-    const sidebar = readService(ctx, 'sidebarRight');
-    const sessionId = readActiveSessionId(ctx);
-    if (!sidebar || !sessionId) return false;
+    if (!nativeActions.some(function (action) { return action.kind === kind; })) return false;
+    let created = null;
     try {
-      const shellPath = kind === 'terminal' && typeof options.shellPath === 'string' && options.shellPath ? options.shellPath : undefined;
-      if (shellPath) {
+      const input = {};
+      if (kind === 'terminal' && typeof options.shellPath === 'string' && options.shellPath) {
+        input.shellPath = options.shellPath;
         const terminals = readService(ctx, 'webTerminals');
-        if (!terminals || typeof terminals.selectShell !== 'function') return false;
-        terminals.selectShell(shellPath);
+        if (terminals && typeof terminals.selectShell === 'function') terminals.selectShell(options.shellPath);
       }
-      let target;
-      try {
-        let mounted = sidebar.mounted && typeof sidebar.mounted.getSnapshot === 'function' ? sidebar.mounted.getSnapshot() : undefined;
-        // DSH only mounts the right sidebar for the Conversation. If a global-panel
-        // tab hides it, return to Chat first so the native action has a visible surface.
-        if (mounted !== sessionId) {
-          chooseTab(CONVERSATION);
-          mounted = sidebar.mounted && typeof sidebar.mounted.getSnapshot === 'function' ? sidebar.mounted.getSnapshot() : undefined;
-        }
-        if (mounted === sessionId && typeof sidebar.commandTarget === 'function') target = sidebar.commandTarget(null);
-        if (target && target.sessionId !== sessionId) target = undefined;
-      } catch (error) { target = undefined; }
-      // The native page command handles replacement of an active guide tab and
-      // its focus handoff; explicit Shell choices need the parameterized path.
-      if (target && !shellPath && typeof sidebar.openTabFromTarget === 'function') {
-        sidebar.openTabFromTarget(kind, target);
-        return true;
-      }
-      const placement = {};
-      if (shellPath) placement.params = { shellPath: shellPath };
-      if (target) {
-        if (target.host === 'dock') placement.paneId = target.paneId;
-        let openTabs;
-        try { openTabs = sidebar.openTabs && typeof sidebar.openTabs.getSnapshot === 'function' ? sidebar.openTabs.getSnapshot() : undefined; } catch (error) {}
-        const targetTab = Array.isArray(openTabs) ? openTabs.find(function (tab) { return tab && tab.sessionId === sessionId && tab.tabId === target.tabId; }) : undefined;
-        if (targetTab && targetTab.kind === 'guide') placement.replaceTab = target.tabId;
-      }
-      if (typeof sidebar.openTabIn === 'function') {
-        sidebar.openTabIn(sessionId, kind, placement);
-        return true;
-      }
-      if (target && typeof sidebar.openTabFromTarget === 'function') {
-        sidebar.openTabFromTarget(kind, target);
-        return true;
-      }
-      if (typeof sidebar.openTab === 'function') {
-        sidebar.openTab(kind, placement);
-        return true;
-      }
+      if (kind === 'browser' && typeof options.url === 'string' && options.url) input.url = options.url;
+      created = ensureNativeHost().create(kind, input);
     } catch (error) {
-      try { console.error('[dsh-tab-workspace] native sidebar action failed', error); } catch (ignored) {}
+      try { console.error('[dsh-tab-workspace] could not create native content tab', error); } catch (ignored) {}
+      created = null;
     }
-    return false;
+    if (!created || typeof created.id !== 'string' || !created.id) return false;
+    const id = created.id;
+    const before = tabs;
+    const previousActive = active;
+    const next = openPanel(tabs, id);
+    if (next === tabs) { try { nativeHost.dispose(id); } catch (error) {} return false; }
+    tabs = next;
+    active = id;
+    recordClosed(before.filter(function (item) { return item !== CONVERSATION && tabs.indexOf(item) === -1; }));
+    forgetClosed([id]);
+    try { ctx.layout.selectPanel(id); } catch (error) {
+      // The slot is already registered, so this is only a defensive fallback for malformed hosts.
+      try { console.error('[dsh-tab-workspace] could not select native main tab', error); } catch (ignored) {}
+      tabs = before; active = previousActive;
+      try { nativeHost.dispose(id); } catch (ignored) {}
+      persist(); emit();
+      return false;
+    }
+    persist();
+    emit();
+    if (typeof options.replaceId === 'string' && options.replaceId !== id && tabs.indexOf(options.replaceId) !== -1) closeTab(options.replaceId);
+    return true;
   }
 
   /** Ask DSH's terminal service for the shells shown by its native sidebar picker. */

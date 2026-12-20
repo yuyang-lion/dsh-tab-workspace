@@ -8,6 +8,7 @@ import css from './styles.css';
 import { en } from './i18n.js';
 import { CONVERSATION } from './state.js';
 import { findContentColumn, frameOfBar } from './layout.js';
+import { nativeTabKind } from './native-tabs.js';
 
 const h = React.createElement;
 const { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } = React;
@@ -126,6 +127,8 @@ function TabWorkspaceBar(props) {
 
   function metaFor(id) {
     if (id === CONVERSATION) return { label: t('conversation'), icon: null };
+    const kind = nativeTabKind(id);
+    if (kind) return { label: t(kind === 'terminal' ? 'terminalTab' : 'browserTab'), icon: null, kind: kind };
     return metadata.get(id) || { label: id, icon: null };
   }
 
@@ -547,7 +550,7 @@ function TabWorkspaceBar(props) {
         onAuxClick: function (event) { if (event.button === 1 && !pinned) { event.preventDefault(); closeTabWithFocus(id); } }
       },
         h('span', { className: 'dsh-tabw-icon', 'aria-hidden': 'true' },
-          isRunning ? h(RunningIcon, null) : pinned ? h(ChatIcon, null) : renderIcon(meta.icon, label, isActive, 14)),
+          isRunning ? h(RunningIcon, null) : pinned ? h(ChatIcon, null) : meta.kind === 'terminal' ? h(TerminalIcon, null) : meta.kind === 'browser' ? h(BrowserIcon, null) : renderIcon(meta.icon, label, isActive, 14)),
         h('span', { className: 'dsh-tabw-label' }, label),
         isRunning ? h('span', { className: 'dsh-tabw-sr' }, t('running')) : null
       ),
