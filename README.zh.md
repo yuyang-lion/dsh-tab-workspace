@@ -1,3 +1,5 @@
+<p align="right">🌐 <a href="./README.md">English</a> · <strong>简体中文</strong></p>
+
 # DSH 多标签工作区
 
 [![CI](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml)
@@ -8,8 +10,6 @@
 ![DSH 标签栏](assets/tab-bar.png)
 
 DSH 原先一次只在主内容区显示一个全局面板。本插件在主内容区顶部加一条 36px 的标签栏：点击左侧多个全局菜单，每个菜单都会成为一个标签，可随时切回、关闭，也可以通过 **+** 选择新建。
-
-[English](README.md)
 
 ## 当前状态
 

@@ -1,3 +1,5 @@
+<p align="right">🌐 <strong>English</strong> · <a href="./README.zh.md">简体中文</a></p>
+
 # DSH Tab Workspace
 
 [![CI](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml)
@@ -8,8 +10,6 @@
 ![DSH tab strip](assets/tab-bar.png)
 
 DSH normally swaps one global panel into the main content area at a time. Tab Workspace adds a compact tab strip above that area: click several left-sidebar menus and each becomes a tab you can return to, close, or add from a `+` picker.
-
-[中文说明](README.zh.md)
 
 ## Status
 
