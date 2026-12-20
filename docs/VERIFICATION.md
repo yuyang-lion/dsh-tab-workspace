@@ -42,8 +42,10 @@ Prerequisites: a disposable or backed-up DSH profile; the published or built bun
 | Item | Result | Evidence |
 |---|---|---|
 | Automated gate for 0.2.2 | Pass — 43 tests | `npm run verify`: 14 state + 15 controller + 4 layout + 2 bundle registration + 8 React/jsdom view tests; build and repository checks pass. |
-| React/jsdom view suite | Pass | Real built bundle + React 18 in jsdom: layout reservation/cleanup, `+` picker and focus, arrow/Home/End and Delete handoff, × close handoff, context-menu actions/Escape focus, keyboard menu anchoring, drag reorder persistence, reload restore. |
+| React/jsdom view suite | Pass | Real built bundle + React 18 in jsdom: layout reservation/cleanup, `+` picker and focus, arrow/Home/End and Delete handoff, × close handoff, context-menu actions/Escape focus, keyboard menu anchoring, drag reorder persistence, reload restore. Suite also passed on local Node 20.20.2, 22.22.1 and 24.23.0; CI passed Node 20/22/24. |
+| Published npm package + clean-profile install | Pass — 0.2.2 | In a brand-new isolated DSH home/profile initialized from the web template, `dsh plugin --profile release-check add dsh-tab-workspace@0.2.2` installed the registry tarball; pnpm lock integrity matched the npm `dist.integrity`, and the installed `client.js` header reported v0.2.2. |
 | Published npm package + real Web UI | Pass — 0.2.1 | In a brand-new isolated DSH home/profile initialized from the web template and installed with `dsh plugin --profile tabw-live add dsh-tab-workspace@0.2.1`, a driver-owned Chromium window opened the served UI. |
+| Fresh 0.2.2 real Web UI load | Pass | The isolated server for the clean 0.2.2 profile opened in driver-owned Chromium: the tab strip appeared, `+` showed 插件 / 自动化任务, and choosing 插件 appended and activated its tab with the plugin panel rendered. |
 | Sidebar → tab in real Web UI | Pass | Clicking 插件 appended its tab and rendered the plugin panel; clicking 自动化任务 appended and activated its tab. |
 | Drag reorder + persistence in real Web UI | Pass | Dragged 自动化任务 onto 插件 in Chromium. Order became 对话 / 自动化任务 / 插件 with 自动化任务 still active; after a full reload the same order and active panel returned. |
 | Right-click menu + close in real Web UI | Pass | Right-clicking inactive 插件 showed only 关闭标签页 and 关闭其他标签页; choosing close removed 插件 and kept 自动化任务 active. |

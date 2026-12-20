@@ -79,7 +79,7 @@ npm run build
 | 环境 | 状态 |
 |---|---|
 | macOS 桌面版 DSH 0.3.0-rc.4 | 已验证核心基线：左侧菜单开标签、切换、关闭、+ 选择、重启恢复；0.2.2 自动化门禁通过 |
-| macOS DSH Web 0.3.0-rc.4（Chromium） | 已在 npm 0.2.1 验证：侧栏开标签、拖拽排序及刷新持久化、右键关闭、+ 重新打开；0.2.2 自动化门禁通过 |
+| macOS DSH Web 0.3.0-rc.4（Chromium） | 已在 npm 0.2.1 验证：侧栏开标签、拖拽排序及刷新持久化、右键关闭、+ 重新打开；0.2.2 全新 profile 安装与界面加载通过 |
 | Windows/Linux 桌面版；其他 DSH Web 浏览器与系统 | 尚未测试 |
 | 其他 DSH 版本 | 尚未测试；manifest 声明 `engines.dsh: ^0.3.0-rc.4` |
 

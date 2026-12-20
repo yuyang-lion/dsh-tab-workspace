@@ -79,7 +79,7 @@ After installation, the tab strip appears above the main content area. No extra 
 | Surface | Status |
 |---|---|
 | DSH Desktop 0.3.0-rc.4, macOS | Verified core baseline: sidebar menu → tab, switch, close, + picker, restart persistence; 0.2.2 automated gate passes |
-| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 automated gate passes |
+| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass |
 | Windows/Linux Desktop; other DSH Web browsers and OSes | Not tested yet |
 | Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
 
