@@ -5,6 +5,7 @@
 | Version | Supported |
 |---|---|
 | 0.3.x | Yes (public preview) |
+| Unreleased working tree after 0.3.0 | No released version yet |
 | Older or unlisted builds | No |
 
 ## Reporting a vulnerability
@@ -13,9 +14,9 @@ Please do not open a public issue for a security problem. Use GitHub's private v
 
 ## Security model and boundaries
 
-- DSH Tab Workspace is client-side UI code. It opens no sockets, starts no processes and adds no Host tools, prompts or session events.
-- It uses the DSH client services `ctx.slots`, `ctx.locale`, `ctx.layout`, `ctx.sessions.list` and `ctx.uiSession.sessionStatus`. It calls `ctx.layout.selectPanel()` to switch the existing main panel; it does not execute arbitrary panel code.
-- The running indicator reads existing in-memory session running facts and the current session’s subagent catalog solely to render Chat activity. It does not read message content, call the network or Host tools, or persist activity.
+- DSH Tab Workspace is client-side UI code. It opens no sockets, starts no processes directly, and adds no Host tools, prompts or session events.
+- It uses the DSH client services `ctx.slots`, `ctx.locale`, `ctx.layout`, `ctx.sessions.list`, `ctx.uiSession.sessionStatus`, `ctx.sidebarRight`, `ctx.sidebarRightTabs`, `ctx.shortcuts` and optional `ctx.webTerminals`. It calls `ctx.layout.selectPanel()` to switch the existing main panel; it does not execute arbitrary panel code. The `+` New terminal / New browser actions only delegate to DSH's own right-sidebar actions; any terminal process or browser page is launched by DSH after the user chooses that action, under DSH's own permissions and lifecycle. The Shell submenu reads only shell names/paths and the remembered selection.
+- The running indicator reads existing in-memory session running facts and the current session’s subagent catalog solely to render Chat activity. It does not read message content, call the network or Host tools, or persist activity. Native actions add no network request, tab-workspace storage key or message-content read.
 - It renders the icon components supplied by already-installed DSH plugins inside an error boundary. Installing this plugin does not itself add scripts from third parties.
 - Persisted data is limited to tab ids, their order and the active tab id in `localStorage` at key `dsh.tabworkspace.v1` under the DSH Web origin. It does not persist conversation content, credentials or file data.
 - Clearing the key or uninstalling the plugin removes the tab strip; no other DSH state is modified.

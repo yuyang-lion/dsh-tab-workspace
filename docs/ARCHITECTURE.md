@@ -6,16 +6,16 @@ DSH Tab Workspace is a **client-only DSH Web UI plugin**. It contributes one ent
 
 | File | Responsibility |
 |---|---|
-| `src/index.js` | DSH plugin entry: declares `inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus']`, registers locale dictionaries, starts the runtime, contributes the overlay slot entry. |
-| `src/controller.js` | Runtime state: mirrors `layout.panelInfo` into `{ tabs, active }`, persists changes, wires/unwires subscriptions, restores the active tab, prunes unregistered panels, builds the panel catalog, and derives current-session/subagent activity for `isTabRunning(id)`. |
+| `src/index.js` | DSH plugin entry: declares `inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts']`, registers locale dictionaries, starts the runtime, contributes the overlay slot entry. |
+| `src/controller.js` | Runtime state: mirrors `layout.panelInfo` into `{ tabs, active }`, persists changes, wires/unwires subscriptions, restores the active tab, prunes unregistered panels, builds the panel catalog, derives current-session/subagent activity for `isTabRunning(id)`, exposes effective DSH native terminal/browser actions and delegates opens/shell discovery. |
 | `src/state.js` | Pure, DOM-free helpers: normalization, storage parsing/serialization, open/close/prune/restore transitions, safe label resolution. |
-| `src/view.js` | React tab strip, pinned Chat tab (normal Chat glyph or animated running ring), `+` picker, keyboard handling, focus/escape handling, error boundaries, geometry effect. |
+| `src/view.js` | React tab strip, pinned Chat tab (normal Chat glyph or animated running ring), `+` picker with the native terminal/browser group and Shell submenu, keyboard handling, focus/escape handling, error boundaries, geometry effect. |
 | `src/layout.js` | Defensive discovery of DSH's main content column inside the root grid. |
 | `src/i18n.js` | Locale namespace `tabWorkspace` with `zh` and `en` strings. |
 | `src/styles.css` | Component styles using DSH alias tokens only. Imported as text by the build. |
 | `scripts/build.mjs` | esbuild bundle → `client.js` in DSH `window.__ModuleLoader__.load({ id, factory })` form. |
 | `scripts/check.mjs` | Repository/release readiness assertions. |
-| `tests/` | `node:test` tests for state helpers, controller integration (including session/subagent activity), layout, the built bundle shape, and the built React UI under jsdom. |
+| `tests/` | `node:test` tests for state helpers, controller integration (including session/subagent activity and native action routing), layout, the built bundle shape, and the built React UI under jsdom. |
 
 `client.js` at the repository root is generated and committed because DSH and npm installs consume that artifact directly. Edit `src/` instead.
 
@@ -51,6 +51,8 @@ On `start()` the controller subscribes to:
 - `ctx.locale.subscribe(…)` → refresh translated labels
 - `ctx.sessions.list.subscribe(…)` → current main-view session or subagent-catalog changes re-evaluate activity
 - `ctx.uiSession.sessionStatus.subscribe(…)` → session `running` changes re-evaluate activity
+- `ctx.sidebarRightTabs.subscribe(…)` → terminal/browser guide availability refreshes `nativeActions`
+- `ctx.shortcuts.catalog.subscribe(…)` → effective labels/aria for `terminal.new` / `browser.new` refresh `nativeActions`
 
 `ctx.effect(() => runtime.start())` owns the cleanup: all subscriptions, the grace timer, and the restore candidate are cleared on plugin unload or HMR.
 
@@ -68,6 +70,14 @@ DSH’s status table seeds `running` only for `list.ids`; its catalog/retained-f
 6. The view replaces only Chat's leading glyph with a 15 px ring while running. The wrapper gets `data-running=true`; the tab button gets `aria-busy=true`, a localized tooltip suffix and an `sr` status span. The ring rotates with a CSS keyframe and is static under `prefers-reduced-motion: reduce`.
 
 Status is read live from the Client services only. No new network request, telemetry, storage key or Host call is introduced. DSH's public `PanelInfo` only exposes the selected global panel; arbitrary third-party panels do not expose an execution state, so they are not given an inferred spinner.
+
+## Native right-sidebar actions (unreleased)
+
+The approved + menu proposal delegates terminal/browser creation to DSH instead of copying either host feature. The runtime snapshots up to two native actions: a kind is listed only when `ctx.sidebarRightTabs.get(kind).guide` contains its `id: 'new'` entry and the `sidebarRight` service exposes native navigation. Shortcut hints come from the effective `shortcuts.catalog` entry (`terminal.new`, `browser.new`) as `keys` and `aria`; a missing key list simply omits the hint. The snapshot includes `nativeActions` and re-renders on guide or shortcut changes without touching persisted tab state.
+
+`openNativeAction(kind, options)` resolves the current session via `sidebarRight.mounted` → `uiSession.adapter.current.key` → the main-view session. When DSH currently shows a global-panel tab it has no mounted right sidebar, so the runtime first calls `chooseTab('conversation')` (existing layout select path); that reveals the native right sidebar for the same session without adding or removing a main tab. With a captured target and no Shell override it calls `sidebarRight.openTabFromTarget(kind, target)`, mirroring DSH's own shortcut target (including guide replacement and focus handoff). For an explicit Shell choice it calls `webTerminals.selectShell(path)` and uses `sidebarRight.openTabIn(sessionId, 'terminal', { params: { shellPath }, paneId?, replaceTab? })`. If DSH does not publish a target after returning to Chat, the same `openTabIn(sessionId, kind, placement)` path is the guarded fallback. It never calls `selectPanel(kind)` for a terminal or browser and returns false on unavailable/error paths.
+
+The terminal row's separate caret opens an in-picker Shell submenu fed by `webTerminals.launchShells(sessionId, AbortSignal)`: loading → ready/empty/failed, with Retry on failure and remembered-shell marking from `selectedShell`. Closing the submenu or picker aborts the request. A Shell option runs the same `selectShell` + parameterized open route. The view includes native icons, localised labels, `aria-keyshortcuts` and focus handling; the existing Reopen row stays first.
 
 ## Persistence and restore
 
@@ -108,7 +118,7 @@ All listeners and DOM changes live inside the slot component effect and are remo
 
 - Top-level `SlotBoundary` catches an unexpected validation/render error in the bar and renders nothing (DSH stays intact).
 - `IconBoundary` protects each icon supplied by another plugin; a broken icon becomes the generic panel glyph.
-- DSH service access is guarded against malformed or missing sources at runtime. The Client plugin declares its required providers (`slots`, `locale`, `layout`, `sessions`, `uiSession`, `uiSession.sessionStatus`) in `inject`, so DSH activates it after those services exist; a nonstandard composition without the session-status provider does not load this UI plugin.
+- DSH service access is guarded against malformed or missing sources at runtime. The Client plugin declares its required providers (`slots`, `locale`, `layout`, `sessions`, `uiSession`, `uiSession.sessionStatus`, `sidebarRight`, `sidebarRightTabs`, `shortcuts`) in `inject`, so DSH activates it after those services exist; a nonstandard composition without the session-status provider does not load this UI plugin. `webTerminals` is optional for the Shell submenu and is read defensively; missing guides hide their row and missing key lists omit their hint.
 - A throwing label thunk returns an empty string, falling back to the panel id.
 
 ## Deliberate boundaries
@@ -116,6 +126,7 @@ All listeners and DOM changes live inside the slot component effect and are remo
 - One tab per global panel id: DSH's `main` keyed slot is single-instance.
 - Chat is one pinned tab that follows the selected session. Per-session tabs would need a different main-panel mount model and are intentionally out of 0.1.0 scope.
 - The plugin does not keep arbitrary panels alive. Hidden panels follow DSH's own mount semantics; persistent guest-layer plugins (for example webview-based sidebars) keep their own behaviour.
+- The plugin does not own terminal or browser tabs. It calls DSH's native right-sidebar actions; their lifetime, multiple-tab behaviour and Browser availability stay with DSH. DSH Web disables its built-in Browser sidebar by default. When a global-panel tab hides the right sidebar, the + action returns to Chat before opening the native tab because DSH only mounts the sidebar with the Conversation.
 
 ## Build and release
 

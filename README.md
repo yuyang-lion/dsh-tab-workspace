@@ -14,17 +14,20 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 ## Status
 
 - **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
+- **Unreleased after v0.3.0** — the `+` menu adds DSH-native **New terminal** and **New browser** actions with effective shortcut hints and a Shell submenu. 59 automated tests and an isolated DSH Web 0.3.0-rc.4 Chromium smoke pass; this is not yet published to npm.
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests), is published on npm as `latest` with SLSA provenance, and was installed by exact version in a fresh isolated DSH Web profile where the tab bar loaded in Chromium. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace` (current `latest`: 0.3.0). You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Product design
 
-The product design is public in Figma (view access). The file has five pages: **Cover & overview**, **Product screens**, **Interaction & states**, **Components & foundations**, and **Handoff & accessibility**. The design snapshot is labelled **v0.2.0 · 2026.12**; behaviour added after that snapshot is recorded in the PRD and SPEC.
+The product design is public in Figma (view access). The file has six pages: **Cover & overview**, **Product screens**, **Interaction & states**, **Components & foundations**, **Handoff & accessibility**, and the approved proposal **05 · 提案 · + 新建终端与浏览器**. The original five-page snapshot is labelled **v0.2.0 · 2026.12**; behaviour added after that snapshot is recorded in the PRD and SPEC.
 
 [![DSH Tab Workspace product design — cover and overview](assets/figma-design-overview.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1)
 
 [Open the Figma design file](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1) · [Open the Interaction & states page](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+[Open the approved + actions proposal](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)
 
 [![DSH Tab Workspace interaction and states board](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
 
@@ -37,6 +40,7 @@ The why and what live in the [PRD](docs/PRD.md); state machines, storage limits,
 - **Pinned Chat tab** — the first tab is always Chat and follows the currently selected session.
 - **Running indicator** — while the current conversation or a subagent in its reachable session tree is running, Chat’s icon becomes a rotating accent ring, even when Chat is in the background. It disappears when work completes or stops; unread/failed reminders alone and other background sessions do not trigger it. The ring respects reduced motion and exposes its status through `aria-busy` and localized text. Other global panels expose no DSH activity state and receive no inferred spinner.
 - **+ new-tab picker** — opens a menu of the available left-sidebar panels with their original icons and an “Open” marker for already open panels. Choose one to add or focus it.
+- **Native New terminal / New browser from + (unreleased)** — when DSH's sidebar provides those guide entries, `+` shows a right-sidebar group after Reopen and before the global panels. Shortcut hints use the current DSH bindings. The terminal caret opens DSH's discovered Shell list. Each click creates a native right-sidebar tab, not a main tab; it has no tab-workspace “Open” state, history or storage entry. From a global-panel tab the action first returns to Chat so DSH can mount its right sidebar; existing main tabs remain. Browser availability follows DSH (the built-in Browser sidebar is off by default in the web profile).
 - **Drag to reorder** — drag a panel tab onto another tab; an insertion line shows whether it will land before or after it. The pinned Chat tab stays first and the new order is persisted.
 - **Tab actions** — right-click a tab for Close, Close other tabs, Close tabs to the right, and Reopen closed tab when available. Only actions that apply to that tab are shown.
 - **Reopen closed tab** — after closing, use Reopen closed tab from a tab context menu or the `+` picker. The current runtime remembers up to 25 closed panel ids.
@@ -76,6 +80,7 @@ After installation, the tab strip appears above the main content area. No extra 
 - Click **GitHub**, **WeKnora**, **Plugins**, or any other global left-sidebar menu: its tab appears in the strip.
 - Use the strip to switch between panels. Middle-click a closable tab (or press Delete while its tab button is focused) to close it.
 - Use **+** to choose another panel from the picker. Pickers show an “Open” marker for panels that already have a tab; choosing one simply switches to it.
+- Use **+ → New terminal** (the small caret chooses a Shell) or **+ → New browser** to create a native DSH right-sidebar tab. If you are on another global-panel tab, this returns to Chat and opens the right sidebar; no terminal or browser tab is added to the main strip. The Browser item appears only when DSH enables that sidebar.
 - Open tabs and the last active tab survive a DSH restart. Tabs whose panel is no longer registered are removed after startup.
 
 ## How it works
@@ -92,11 +97,11 @@ After installation, the tab strip appears above the main content area. No extra 
 | Surface | Status |
 |---|---|
 | DSH Desktop 0.3.0-rc.4, macOS | Verified 0.1 core baseline: sidebar menu → tab, switch, close, + picker, restart persistence; 0.2.2 and 0.3.0 automated gates pass (native Desktop not re-run for these versions) |
-| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass; npm 0.3.0 installed by exact version in a fresh isolated profile (installed client hash matched the repository artifact) and its tab bar loaded in Chromium. Running-state changes were exercised in jsdom, not yet visually in a live running turn |
+| DSH Web 0.3.0-rc.4, Chromium on macOS | Verified on npm 0.2.1: sidebar → tab, drag reorder + reload persistence, right-click close, + reopen; 0.2.2 clean-profile install and UI load pass; npm 0.3.0 installed by exact version in a fresh isolated profile (installed client hash matched the repository artifact) and its tab bar loaded in Chromium. Running-state changes were exercised in jsdom, not yet visually in a live running turn. The unreleased working tree passed a separate live smoke on DSH Web 0.3.0-rc.4 Chromium: + → New terminal opened zsh, the Shell submenu opened and chose bash, + → New browser opened the native Browser start page, and choosing New terminal from the active Plugins tab returned to Chat with the new terminal visible in the right sidebar; no main-panel tab was added by these actions |
 | Windows/Linux Desktop; other DSH Web browsers and OSes | Not tested yet |
 | Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
 
-The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`, `ctx.sessions.list`, `ctx.uiSession.sessionStatus`). A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
+The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`, `ctx.sessions.list`, `ctx.uiSession.sessionStatus`, `ctx.sidebarRight`, `ctx.sidebarRightTabs`, `ctx.shortcuts`); terminal Shell discovery also reads optional `ctx.webTerminals`. A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
 
 ## Data and privacy
 
@@ -104,6 +109,7 @@ The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`,
 - No access to conversation content, credentials, or files is added by this plugin.
 - Local state: `dsh.tabworkspace.v1` in the DSH Web origin's `localStorage` (tab ids, order, active id). Clear it to reset the tab strip.
 - The running ring reads DSH’s in-memory session `running` facts and the current session’s subagent catalog. Activity is not persisted, and no message content is read for it.
+- Native terminal/browser actions delegate to DSH's own sidebar and terminal services; they add no network request or tab-workspace storage key.
 - Icons are rendered from already-installed DSH plugins; each icon is guarded by an error boundary.
 - Report security issues privately — see [SECURITY.md](SECURITY.md).
 
@@ -114,7 +120,7 @@ The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`,
 - DSH's native main-panel mount is still used for switching. Whether a panel keeps its internal state while hidden depends on that panel; some built-in pages may remount. Plugins that use their own persistent guest layer keep working as before.
 - No tab groups, extra tab pinning beyond the pinned Chat tab, or cross-window dragging. Reopen history is in memory for the current runtime and is capped at 25 entries.
 - Multiple DSH windows using the same profile read the same persisted tab list; changes are not live-synchronised between windows (last write wins).
-- The `+` picker lists sidebar-registered global panels only.
+- The `+` picker lists sidebar-registered global panels, plus the DSH-native New terminal / New browser actions when those sidebar guides exist. Those are right-sidebar tabs, never main tabs. DSH Web disables the built-in Browser sidebar by default; from a global-panel tab the action returns to Chat because DSH mounts its right sidebar only with Chat.
 
 ## Development
 

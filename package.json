@@ -1,7 +1,7 @@
 {
   "name": "dsh-tab-workspace",
   "version": "0.3.0",
-  "description": "Browser-style tabs for DeepSeek Harness global panels: left-sidebar menus open as tabs with switching, closing, a + picker, local persistence and a running indicator for active conversations.",
+  "description": "Browser-style tabs for DeepSeek Harness global panels: left-sidebar menus open as tabs with switching, closing, a + picker, local persistence, a running indicator for active conversations, and native New terminal / New browser actions in the + menu.",
   "license": "MIT",
   "author": "yuyang-lion",
   "homepage": "https://github.com/yuyang-lion/dsh-tab-workspace#readme",

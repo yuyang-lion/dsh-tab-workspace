@@ -72,6 +72,19 @@ function GenericIcon() {
     h('path', { d: 'M2.5 6.25h11', stroke: 'currentColor', strokeWidth: 1.3 })
   );
 }
+function TerminalIcon() {
+  return h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('rect', { x: 2.25, y: 2.8, width: 11.5, height: 10.4, rx: 2.4, stroke: 'currentColor', strokeWidth: 1.3 }),
+    h('path', { d: 'm4.8 6 1.8 1.6L4.8 9.2M8 9.3h3.1', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' })
+  );
+}
+function BrowserIcon() {
+  return h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('circle', { cx: 8, cy: 8, r: 5.6, stroke: 'currentColor', strokeWidth: 1.3 }),
+    h('ellipse', { cx: 8, cy: 8, rx: 2.7, ry: 5.6, stroke: 'currentColor', strokeWidth: 1.1 }),
+    h('path', { d: 'M2.4 8h11.2', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' })
+  );
+}
 
 function renderIcon(icon, label, isActive, size) {
   const fallback = h(GenericIcon, null);
@@ -89,6 +102,8 @@ function TabWorkspaceBar(props) {
   const [tabMenu, setTabMenu] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
+  const [shellMenuOpen, setShellMenuOpen] = useState(false);
+  const [shellState, setShellState] = useState({ phase: 'idle', shells: [], selectedShell: undefined });
 
   const barRef = useRef(null);
   const scrollRef = useRef(null);
@@ -97,6 +112,12 @@ function TabWorkspaceBar(props) {
   const pickerRef = useRef(null);
   const tabMenuRef = useRef(null);
   const pendingFocusRef = useRef(null);
+  const shellMenuRef = useRef(null);
+  const shellToggleRef = useRef(null);
+  const shellRequestRef = useRef(null);
+  const shellRequestSequence = useRef(0);
+  const shellMenuOpenRef = useRef(false);
+  shellMenuOpenRef.current = shellMenuOpen;
 
   const catalog = runtime.getCatalog();
   const metadata = catalog.metadata;
@@ -234,6 +255,64 @@ function TabWorkspaceBar(props) {
     runAndFocus(function () { runtime.closeTab(id); });
   }
 
+  function abortShellRequest() {
+    shellRequestSequence.current += 1;
+    const pending = shellRequestRef.current;
+    shellRequestRef.current = null;
+    if (pending) { try { pending.abort(); } catch (error) {} }
+  }
+
+  function closeShellMenu(restoreFocus) {
+    abortShellRequest();
+    setShellMenuOpen(false);
+    setShellState({ phase: 'idle', shells: [], selectedShell: undefined });
+    if (restoreFocus && shellToggleRef.current) shellToggleRef.current.focus();
+  }
+
+  function loadShellChoices() {
+    abortShellRequest();
+    const sequence = shellRequestSequence.current;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    shellRequestRef.current = controller;
+    setShellState({ phase: 'loading', shells: [], selectedShell: undefined });
+    let request;
+    try { request = runtime.loadNativeShells(controller ? controller.signal : undefined); }
+    catch (error) { request = Promise.reject(error); }
+    Promise.resolve(request).then(function (result) {
+      if (shellRequestSequence.current !== sequence) return;
+      shellRequestRef.current = null;
+      setShellState({
+        phase: 'ready',
+        shells: result && Array.isArray(result.shells) ? result.shells.slice() : [],
+        selectedShell: result ? result.selectedShell : undefined
+      });
+    }, function () {
+      if (shellRequestSequence.current !== sequence) return;
+      shellRequestRef.current = null;
+      setShellState({ phase: 'failed', shells: [], selectedShell: undefined });
+    });
+  }
+
+  function toggleShellMenu() {
+    if (shellMenuOpenRef.current) { closeShellMenu(false); return; }
+    setShellMenuOpen(true);
+    loadShellChoices();
+  }
+
+  function chooseShell(shellPath) {
+    if (!runtime.openNativeAction('terminal', { shellPath: shellPath })) return;
+    abortShellRequest();
+    setShellMenuOpen(false);
+    setPickerOpen(false);
+  }
+
+  function openNative(kind) {
+    if (!runtime.openNativeAction(kind)) return;
+    abortShellRequest();
+    setShellMenuOpen(false);
+    setPickerOpen(false);
+  }
+
   // Close the + launcher on outside press or Escape, and focus its first row on open.
   useEffect(function () {
     if (!pickerOpen) return undefined;
@@ -244,6 +323,7 @@ function TabWorkspaceBar(props) {
     function onKeyDown(event) {
       if (event.key === 'Escape') {
         event.stopPropagation();
+        if (shellMenuOpenRef.current) { closeShellMenu(true); return; }
         setPickerOpen(false);
         if (addRef.current) addRef.current.focus();
       }
@@ -257,6 +337,36 @@ function TabWorkspaceBar(props) {
       document.removeEventListener('keydown', onKeyDown, true);
     };
   }, [pickerOpen]);
+
+  // A closed picker owns no shell request or submenu state.
+  useEffect(function () {
+    if (pickerOpen) return undefined;
+    if (shellMenuOpenRef.current) {
+      abortShellRequest();
+      setShellMenuOpen(false);
+      setShellState({ phase: 'idle', shells: [], selectedShell: undefined });
+    }
+    return undefined;
+  }, [pickerOpen]);
+
+  useEffect(function () {
+    return function () { abortShellRequest(); };
+  }, []);
+
+  // Once shell discovery resolves, move focus to the remembered shell or retry.
+  useEffect(function () {
+    if (!shellMenuOpen) return;
+    const menu = shellMenuRef.current;
+    if (!menu) return;
+    let target = null;
+    if (shellState.phase === 'ready' && shellState.shells.length > 0) {
+      const choices = Array.prototype.slice.call(menu.querySelectorAll('.dsh-tabw-shellChoice'));
+      target = choices.find(function (item) { return item.getAttribute('data-selected') === 'true'; }) || choices[0];
+    } else if (shellState.phase === 'failed') {
+      target = menu.querySelector('.dsh-tabw-shellRetry');
+    }
+    if (target && typeof target.focus === 'function') target.focus();
+  }, [shellMenuOpen, shellState.phase, shellState.shells]);
 
   // Tab context menu: outside press / Escape closes it; focus the first action on open.
   useEffect(function () {
@@ -310,7 +420,8 @@ function TabWorkspaceBar(props) {
   function onMenuKeyDown(event) {
     const picker = pickerRef.current;
     if (!picker) return;
-    const items = Array.prototype.slice.call(picker.querySelectorAll('.dsh-tabw-menuItem'));
+    if (event.target && typeof event.target.closest === 'function' && event.target.closest('.dsh-tabw-shellMenu')) return;
+    const items = Array.prototype.slice.call(picker.querySelectorAll('.dsh-tabw-menuItem, .dsh-tabw-shellToggle'));
     if (items.length === 0) return;
     const index = items.indexOf(document.activeElement);
     let next = index;
@@ -320,6 +431,29 @@ function TabWorkspaceBar(props) {
     else if (event.key === 'End') next = items.length - 1;
     else return;
     event.preventDefault();
+    items[next].focus();
+  }
+
+  function onShellMenuKeyDown(event) {
+    const menu = shellMenuRef.current;
+    if (!menu) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeShellMenu(true);
+      return;
+    }
+    const items = Array.prototype.slice.call(menu.querySelectorAll('.dsh-tabw-shellChoice, .dsh-tabw-shellRetry'));
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement);
+    let next = index;
+    if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
     items[next].focus();
   }
 
@@ -477,8 +611,12 @@ function TabWorkspaceBar(props) {
     }, item.label);
   })) : null;
 
+  const nativeActions = state.nativeActions || [];
+  const terminalAction = nativeActions.find(function (action) { return action.kind === 'terminal'; });
+  const browserAction = nativeActions.find(function (action) { return action.kind === 'browser'; });
+
   const reopenRow = hasClosed ? h('button', {
-    type: 'button', role: 'menuitem', className: 'dsh-tabw-menuItem',
+    key: 'reopen', type: 'button', role: 'menuitem', className: 'dsh-tabw-menuItem',
     onClick: function () {
       setPickerOpen(false);
       runtime.reopenClosedTab();
@@ -488,16 +626,114 @@ function TabWorkspaceBar(props) {
     h('span', { className: 'dsh-tabw-menuLabel' }, t('reopenClosed'))
   ) : null;
 
+  const nativeRows = [];
+  if (terminalAction) {
+    const keys = terminalAction.keys || [];
+    nativeRows.push(h('div', {
+      key: 'native-terminal', className: 'dsh-tabw-actionRow', role: 'group',
+      'data-dsh-tabw-native': 'terminal',
+      onClick: function (event) {
+        if (event.target && typeof event.target.closest === 'function' && event.target.closest('.dsh-tabw-shellToggle')) return;
+        openNative('terminal');
+      }
+    },
+      h('button', {
+        type: 'button', role: 'menuitem', className: 'dsh-tabw-menuItem dsh-tabw-actionMain',
+        'data-dsh-tabw-action': 'new-terminal', 'aria-keyshortcuts': terminalAction.aria,
+        onClick: function (event) { event.stopPropagation(); openNative('terminal'); }
+      },
+        h('span', { className: 'dsh-tabw-icon dsh-tabw-actionIcon', 'aria-hidden': 'true' }, h(TerminalIcon, null)),
+        h('span', { className: 'dsh-tabw-menuLabel' }, t('newTerminal'))
+      ),
+      terminalAction.hasShellMenu ? h('button', {
+        key: 'shell-toggle', type: 'button', role: 'menuitem', ref: shellToggleRef,
+        className: 'dsh-tabw-shellToggle', 'data-dsh-tabw-action': 'choose-shell',
+        'aria-label': t('chooseShell'), title: t('chooseShell'),
+        'aria-haspopup': 'menu', 'aria-expanded': shellMenuOpen ? 'true' : 'false',
+        'aria-controls': shellMenuOpen ? 'dsh-tabw-shell-menu' : undefined,
+        onClick: function (event) { event.stopPropagation(); toggleShellMenu(); }
+      }, h('span', { className: 'dsh-tabw-shellCaret', 'aria-hidden': 'true' }, '⌄')) : null,
+      keys.length > 0 ? h('span', { key: 'terminal-shortcut', className: 'dsh-tabw-shortcut', 'aria-hidden': 'true' }, keys.join('')) : null
+    ));
+  }
+
+  let shellMenuNode = null;
+  if (terminalAction && terminalAction.hasShellMenu && shellMenuOpen) {
+    const shellChildren = [];
+    if (shellState.phase === 'loading') {
+      shellChildren.push(h('div', { key: 'loading', className: 'dsh-tabw-shellStatus', role: 'status' }, t('shellLoading')));
+    } else if (shellState.phase === 'failed') {
+      shellChildren.push(h('div', { key: 'failed', className: 'dsh-tabw-shellStatus', role: 'alert' }, t('shellLoadFailed')));
+      shellChildren.push(h('button', {
+        key: 'retry', type: 'button', role: 'menuitem', className: 'dsh-tabw-shellRetry',
+        onClick: function (event) { event.stopPropagation(); loadShellChoices(); }
+      }, t('retry')));
+    } else if (shellState.phase === 'ready' && shellState.shells.length === 0) {
+      shellChildren.push(h('div', { key: 'empty', className: 'dsh-tabw-shellStatus', role: 'status' }, t('shellEmpty')));
+    } else if (shellState.phase === 'ready') {
+      shellState.shells.forEach(function (shell, index) {
+        const selected = shell && shell.path === shellState.selectedShell;
+        shellChildren.push(h('button', {
+          key: shell && shell.path ? shell.path : String(index), type: 'button', role: 'menuitemradio',
+          'aria-checked': selected ? 'true' : 'false', 'data-selected': selected ? 'true' : 'false',
+          'data-shell-path': shell && shell.path ? shell.path : undefined,
+          className: 'dsh-tabw-shellChoice',
+          onClick: function (event) {
+            event.stopPropagation();
+            if (shell && typeof shell.path === 'string') chooseShell(shell.path);
+          }
+        },
+          h('span', { className: 'dsh-tabw-shellName' }, shell && (shell.name || shell.path) ? (shell.name || shell.path) : ''),
+          selected ? h('span', { className: 'dsh-tabw-shellCheck', 'aria-hidden': 'true' }, '✓') : null
+        ));
+      });
+    }
+    shellMenuNode = h('div', {
+      key: 'shell-menu', id: 'dsh-tabw-shell-menu', ref: shellMenuRef,
+      className: 'dsh-tabw-shellMenu', role: 'menu', 'aria-label': t('chooseShell'),
+      onKeyDown: onShellMenuKeyDown, onClick: function (event) { event.stopPropagation(); }
+    }, shellChildren);
+  }
+
+  if (shellMenuNode) nativeRows.push(shellMenuNode);
+
+  if (browserAction) {
+    const keys = browserAction.keys || [];
+    nativeRows.push(h('button', {
+      key: 'native-browser', type: 'button', role: 'menuitem', className: 'dsh-tabw-menuItem dsh-tabw-nativeBrowser',
+      'data-dsh-tabw-action': 'new-browser', 'aria-keyshortcuts': browserAction.aria,
+      onClick: function (event) { event.stopPropagation(); openNative('browser'); }
+    },
+      h('span', { className: 'dsh-tabw-icon dsh-tabw-actionIcon', 'aria-hidden': 'true' }, h(BrowserIcon, null)),
+      h('span', { className: 'dsh-tabw-menuLabel' }, t('newBrowser')),
+      keys.length > 0 ? h('span', { className: 'dsh-tabw-shortcut', 'aria-hidden': 'true' }, keys.join('')) : null
+    ));
+  }
+
+  const hasNative = nativeActions.length > 0;
+  const pickerChildren = [
+    h('p', { key: 'heading', className: 'dsh-tabw-pickerHeading' }, t('pickerHeading')),
+    h('p', { key: 'hint', className: 'dsh-tabw-pickerHint' }, t(hasNative ? 'pickerHintWithNative' : 'pickerHint'))
+  ];
+  if (reopenRow) {
+    pickerChildren.push(reopenRow);
+    pickerChildren.push(h('div', { key: 'sep-reopen', className: 'dsh-tabw-menuSeparator', role: 'separator' }));
+  }
+  if (hasNative) {
+    pickerChildren.push(h('p', { key: 'native-heading', id: 'dsh-tabw-native-heading', className: 'dsh-tabw-menuSection' }, t('nativeGroup')));
+    pickerChildren.push(h('div', { key: 'native-group', className: 'dsh-tabw-nativeGroup', role: 'group', 'aria-labelledby': 'dsh-tabw-native-heading' }, nativeRows));
+    if (menuRows.length > 0) pickerChildren.push(h('div', { key: 'sep-native', className: 'dsh-tabw-menuSeparator', role: 'separator' }));
+  }
+  if (menuRows.length > 0) {
+    for (let i = 0; i < menuRows.length; i += 1) pickerChildren.push(menuRows[i]);
+  } else if (!hasNative) {
+    pickerChildren.push(h('div', { key: 'empty', className: 'dsh-tabw-menuEmpty' }, t('emptyPicker')));
+  }
+
   const picker = pickerOpen ? h('div', {
     id: 'dsh-tabw-picker', className: 'dsh-tabw-picker', role: 'menu', ref: pickerRef,
     'aria-label': t('pickerHeading'), onKeyDown: onMenuKeyDown
-  },
-    h('p', { className: 'dsh-tabw-pickerHeading' }, t('pickerHeading')),
-    h('p', { className: 'dsh-tabw-pickerHint' }, t('pickerHint')),
-    reopenRow,
-    reopenRow ? h('div', { className: 'dsh-tabw-menuSeparator', role: 'separator' }) : null,
-    menuRows.length > 0 ? menuRows : h('div', { className: 'dsh-tabw-menuEmpty' }, t('emptyPicker'))
-  ) : null;
+  }, pickerChildren) : null;
 
   return h(React.Fragment, null,
     h('style', null, css),

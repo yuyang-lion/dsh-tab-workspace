@@ -159,7 +159,7 @@ test('restores the saved active panel only after its main slot is registered', (
   const fake = createFakeContext({ main: ['alpha'] });
   const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
   assert.deepEqual(runtime.getSnapshot(), {
-    tabs: [CONVERSATION, 'alpha', 'beta'], active: CONVERSATION, revision: 0
+    tabs: [CONVERSATION, 'alpha', 'beta'], active: CONVERSATION, revision: 0, nativeActions: []
   });
 
   runtime.start();
@@ -572,5 +572,151 @@ test('running indicator follows reachable subagent descendants, excluding extern
   fake.setCatalog('child', ['grandchild', 'main']);
   fake.setCatalog('grandchild', ['child']);
   assert.equal(runtime.isTabRunning(CONVERSATION), false, 'cyclic idle catalogs terminate with hidden indicator');
+  runtime.stop();
+});
+
+/** Add DSH 0.3.0-rc.4-shaped native sidebar, shortcut and terminal services to a controller fake. */
+function addNativeServices(base, options = {}) {
+  const ctx = base.ctx;
+  let kinds = new Set(options.kinds ?? ['terminal', 'browser']);
+  let guides = options.guides ?? {};
+  const registryListeners = new Set();
+  const catalogListeners = new Set();
+  let catalog = options.shortcuts ?? [
+    { id: 'terminal.new', keys: ['⌃', String.fromCharCode(96)], aria: 'Control+Backquote' },
+    { id: 'browser.new', keys: ['⌘', 'T'], aria: 'Meta+T' }
+  ];
+  let mounted = Object.prototype.hasOwnProperty.call(options, 'mounted') ? options.mounted : 'main';
+  const target = options.target ?? { sessionId: 'main', paneId: 'pane-main', host: 'dock', tabId: 'guide-main', occurrence: {}, navigationRevision: 1 };
+  let openTabs = options.openTabs ?? [{ sessionId: 'main', tabId: 'guide-main', kind: 'guide', contentId: 'guide-main' }];
+  const openCalls = [];
+  const shellCalls = [];
+  let shellResult = options.shellResult ?? {
+    shells: [{ name: 'zsh', path: '/bin/zsh' }, { name: 'bash', path: '/bin/bash' }],
+    selectedShell: '/bin/zsh'
+  };
+  const registry = {
+    get(kind) {
+      if (!kinds.has(kind)) return undefined;
+      return { kind, guide: guides[kind] ?? [{ id: 'new' }] };
+    },
+    subscribe(listener) { registryListeners.add(listener); return function () { registryListeners.delete(listener); }; }
+  };
+  const catalogSource = {
+    getSnapshot() { return catalog; },
+    subscribe(listener) { catalogListeners.add(listener); return function () { catalogListeners.delete(listener); }; }
+  };
+  const sidebarRight = {
+    mounted: { getSnapshot() { return mounted; } },
+    commandTarget() { return mounted === 'main' ? target : undefined; },
+    openTabFromTarget(kind, captured) { openCalls.push({ method: 'openTabFromTarget', kind, target: captured }); },
+    openTabIn(sessionId, kind, openOptions) { openCalls.push({ method: 'openTabIn', sessionId, kind, options: openOptions }); },
+    openTab(kind, openOptions) { openCalls.push({ method: 'openTab', kind, options: openOptions }); },
+    openTabs: { getSnapshot() { return openTabs; } }
+  };
+  const webTerminals = {
+    launchShells(sessionId, signal) { shellCalls.push({ method: 'launchShells', sessionId, signal }); return Promise.resolve(shellResult); },
+    selectShell(path) { shellCalls.push({ method: 'selectShell', path }); }
+  };
+  ctx.sidebarRight = sidebarRight;
+  ctx.sidebarRightTabs = registry;
+  ctx.shortcuts = { catalog: catalogSource };
+  ctx.webTerminals = webTerminals;
+  const previousGet = ctx.get;
+  ctx.get = function (name) {
+    if (name === 'sidebarRight') return sidebarRight;
+    if (name === 'sidebarRightTabs') return registry;
+    if (name === 'shortcuts') return ctx.shortcuts;
+    if (name === 'webTerminals') return webTerminals;
+    return previousGet(name);
+  };
+  if (options.syncMounted !== false) {
+    const selectPanel = ctx.layout.selectPanel;
+    ctx.layout.selectPanel = function (id) {
+      selectPanel(id);
+      mounted = id === null || id === undefined ? 'main' : undefined;
+    };
+  }
+  return {
+    ...base, openCalls, shellCalls,
+    setKinds(next) { kinds = new Set(next); for (const listener of Array.from(registryListeners)) listener(); },
+    setGuides(next) { guides = next; for (const listener of Array.from(registryListeners)) listener(); },
+    setShortcuts(next) { catalog = next; for (const listener of Array.from(catalogListeners)) listener(); },
+    setMounted(next) { mounted = next; },
+    setOpenTabs(next) { openTabs = next; },
+    nativeListenerCounts() { return [registryListeners.size, catalogListeners.size]; }
+  };
+}
+
+test('native + actions follow available DSH sidebar guides and effective shortcut labels', () => {
+  const native = addNativeServices(createActivityContext());
+  const runtime = createTabWorkspaceRuntime(native.ctx, { storage: createStorage(), graceMs: 1000 });
+  assert.deepEqual(runtime.getSnapshot().nativeActions.map(function (action) { return [action.kind, action.keys, action.aria, action.hasShellMenu]; }), [
+    ['terminal', ['⌃', String.fromCharCode(96)], 'Control+Backquote', true],
+    ['browser', ['⌘', 'T'], 'Meta+T', false]
+  ]);
+  runtime.start();
+  const before = runtime.getSnapshot().revision;
+  native.setKinds(['terminal']);
+  assert.equal(runtime.getSnapshot().revision, before + 1, 'guide registration change rerenders subscribers');
+  assert.deepEqual(runtime.getSnapshot().nativeActions.map(function (action) { return action.kind; }), ['terminal']);
+  native.setShortcuts([{ id: 'terminal.new', keys: ['Ctrl', '+', String.fromCharCode(96)], aria: 'Control+Backquote' }]);
+  assert.deepEqual(runtime.getSnapshot().nativeActions[0].keys, ['Ctrl', '+', String.fromCharCode(96)], 'effective shortcut changes are reflected');
+  native.setKinds(['terminal', 'browser']);
+  native.setGuides({ browser: [] });
+  assert.deepEqual(runtime.getSnapshot().nativeActions.map(function (action) { return action.kind; }), ['terminal'], 'a kind without the guide new entry is not exposed');
+  runtime.stop();
+  assert.deepEqual(native.nativeListenerCounts(), [0, 0], 'native subscriptions detach on stop');
+});
+
+test('openNativeAction uses native target semantics, shell selection and the per-session fallback', async () => {
+  const native = addNativeServices(createActivityContext());
+  const storage = createStorage();
+  const runtime = createTabWorkspaceRuntime(native.ctx, { storage, graceMs: 1000 });
+  runtime.start();
+  assert.equal(runtime.openNativeAction('browser'), true);
+  assert.equal(native.openCalls[0].method, 'openTabFromTarget');
+  assert.equal(native.openCalls[0].kind, 'browser');
+  assert.equal(native.openCalls[0].target.sessionId, 'main');
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION], 'native action does not add a main-panel tab');
+  assert.equal(storage.read(STORAGE_KEY), null, 'native action does not write the tab-workspace storage key');
+
+  assert.equal(runtime.openNativeAction('terminal', { shellPath: '/bin/bash' }), true);
+  assert.deepEqual(native.shellCalls[0], { method: 'selectShell', path: '/bin/bash' });
+  assert.deepEqual(native.openCalls[1], {
+    method: 'openTabIn', sessionId: 'main', kind: 'terminal',
+    options: { params: { shellPath: '/bin/bash' }, paneId: 'pane-main', replaceTab: 'guide-main' }
+  });
+
+  native.ctx.layout.selectPanel('alpha');
+  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
+  assert.equal(runtime.getSnapshot().active, 'alpha');
+  assert.equal(runtime.openNativeAction('terminal'), true);
+  assert.equal(runtime.getSnapshot().active, CONVERSATION, 'the action returns to Chat so DSH can show the right sidebar');
+  assert.equal(native.openCalls[2].method, 'openTabFromTarget');
+  assert.equal(native.openCalls[2].kind, 'terminal');
+  runtime.stop();
+
+  const fallback = addNativeServices(createActivityContext(), { syncMounted: false });
+  fallback.setMounted(undefined);
+  const fallbackRuntime = createTabWorkspaceRuntime(fallback.ctx, { storage: createStorage(), graceMs: 1000 });
+  fallbackRuntime.start();
+  assert.equal(fallbackRuntime.openNativeAction('browser'), true);
+  assert.deepEqual(fallback.openCalls[0], { method: 'openTabIn', sessionId: 'main', kind: 'browser', options: {} });
+  fallbackRuntime.stop();
+});
+
+test('loadNativeShells forwards the active session and abort signal to DSH', async () => {
+  const native = addNativeServices(createActivityContext());
+  const runtime = createTabWorkspaceRuntime(native.ctx, { storage: createStorage(), graceMs: 1000 });
+  runtime.start();
+  const controller = new AbortController();
+  const result = await runtime.loadNativeShells(controller.signal);
+  assert.deepEqual(result, {
+    shells: [{ name: 'zsh', path: '/bin/zsh' }, { name: 'bash', path: '/bin/bash' }], selectedShell: '/bin/zsh'
+  });
+  assert.equal(native.shellCalls[0].method, 'launchShells');
+  assert.equal(native.shellCalls[0].sessionId, 'main');
+  assert.equal(native.shellCalls[0].signal, controller.signal);
   runtime.stop();
 });

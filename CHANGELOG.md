@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- The + picker now contains a DSH-native **New terminal** / **New browser** group after Reopen and before global panels. Actions appear only when the corresponding sidebar kind exposes its `new` guide entry; shortcut hints come from DSH's effective shortcut catalog instead of hard-coded bindings.
+- New terminal keeps DSH's Shell split menu: the caret discovers the same shells with `webTerminals.launchShells`, marks the remembered shell, exposes loading/error/retry states, and an explicit choice uses `selectShell` plus the chosen `shellPath`. Closing the submenu or picker aborts an in-flight request.
+- Both actions delegate to DSH's native right-sidebar navigation. They create native right-sidebar tabs with no tab-workspace "Open" state, history or storage entry. On a global-panel tab they first return to Chat because DSH only mounts the right sidebar with Chat; main tabs are not added or removed. New-browser availability still follows DSH (the built-in Browser sidebar is off by default in the web profile).
+- Tests now cover guide/shortcut reactivity, native target semantics, global-panel return-to-Chat, shell discovery/selection/error/retry/abort and key boundaries (59 tests total). A disposable DSH Web 0.3.0-rc.4 Chromium run verified New terminal (zsh), the Shell menu (bash), New browser, and return-to-Chat from the Plugins tab.
+
 ### Planned
 
 - Upstream design discussion for per-session tabs and multi-instance panels after collecting beta feedback.

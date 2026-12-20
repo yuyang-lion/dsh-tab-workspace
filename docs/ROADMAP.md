@@ -2,10 +2,15 @@
 
 This roadmap is directional, not a promise of dates. Priorities change with beta feedback.
 
-## 0.3.x — activity visibility (current)
+## 0.4.x — + native actions (unreleased, current working tree)
+
+- The approved [Figma proposal 05](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) adds a right-sidebar group in `+`: New terminal (with DSH Shell list) and New browser. It delegates to DSH's native sidebar actions, shows effective shortcuts only when present, creates no main tab, and returns to Chat from a global-panel tab so DSH can show its right sidebar.
+- Follow-up: release this increment (version, changelog promotion, npm provenance), then complete real Desktop and live model-turn verification.
+- Follow-up from 0.3.0 review: fix keyboard focus after choosing a `+` picker panel row or Reopen, and consider a Figma state for the running ring.
+
+## 0.3.x — activity visibility (released)
 
 - 0.3.0 adds an animated running indicator to the pinned Chat tab while the current conversation or a reachable subagent in its session tree is running. It derives only from DSH session status, hides on completion/stop, keeps working when Chat is in the background, exposes `aria-busy`/localized status, and respects reduced motion.
-- Follow-up from 0.3.0 review: fix keyboard focus after choosing a `+` picker row or Reopen, and consider a Figma state for the running ring.
 
 ## 0.2.x — tab management
 

@@ -182,6 +182,24 @@
 .dsh-tabw-menuItem:hover, .dsh-tabw-menuItem:focus-visible { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.12)); }
 .dsh-tabw-menuLabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-tabw-menuState { flex: none; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.dsh-tabw-menuSection { margin: 0; padding: 6px 8px 3px; font-size: 11px; font-weight: 600; color: var(--dsw-alias-border-selected, #4c8bf5); }
+.dsh-tabw-actionRow { display: flex; align-items: center; width: 100%; box-sizing: border-box; padding-right: 8px; border-radius: 8px; }
+.dsh-tabw-actionRow:hover, .dsh-tabw-actionRow:focus-within { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.12)); }
+.dsh-tabw-actionRow .dsh-tabw-menuItem { flex: 0 1 auto; width: auto; height: 32px; padding: 8px 0 8px 8px; background: transparent; border-radius: 8px 0 0 8px; }
+.dsh-tabw-actionRow .dsh-tabw-menuItem:hover, .dsh-tabw-actionRow .dsh-tabw-menuItem:focus-visible { background: transparent; }
+.dsh-tabw-actionIcon { color: var(--dsw-alias-border-selected, #4c8bf5); }
+.dsh-tabw-shellToggle { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 32px; margin: 0; padding: 0; border: none; border-radius: 6px; outline: none; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; cursor: default; -webkit-app-region: no-drag; }
+.dsh-tabw-shellToggle:hover, .dsh-tabw-shellToggle:focus-visible { color: var(--dsw-alias-label-primary); }
+.dsh-tabw-shellToggle:focus-visible { outline: 2px solid var(--dsw-alias-border-selected, #4c8bf5); outline-offset: -2px; }
+.dsh-tabw-shellCaret { display: block; font-size: 13px; line-height: 1; }
+.dsh-tabw-shortcut { flex: none; margin-left: auto; padding-left: 8px; font-size: 11px; letter-spacing: 0.02em; color: var(--dsw-alias-label-tertiary); white-space: nowrap; }
+.dsh-tabw-shellMenu { display: flex; flex-direction: column; gap: 1px; margin: 2px 8px 4px; padding: 4px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base)); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.10); }
+.dsh-tabw-shellStatus { padding: 7px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.dsh-tabw-shellChoice, .dsh-tabw-shellRetry { display: flex; align-items: center; justify-content: flex-start; width: 100%; box-sizing: border-box; gap: 8px; margin: 0; padding: 7px 8px; border: none; border-radius: 6px; outline: none; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; text-align: left; cursor: default; -webkit-app-region: no-drag; }
+.dsh-tabw-shellChoice:hover, .dsh-tabw-shellChoice:focus-visible, .dsh-tabw-shellRetry:hover, .dsh-tabw-shellRetry:focus-visible { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.12)); }
+.dsh-tabw-shellChoice[data-selected='true'] { font-weight: 600; }
+.dsh-tabw-shellName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-tabw-shellCheck { flex: none; margin-left: auto; color: var(--dsw-alias-border-selected, #4c8bf5); }
 .dsh-tabw-menuEmpty { padding: 10px 8px 8px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
 .dsh-tabw-generic { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: currentColor; }
 .dsh-tabw-contextMenu {
