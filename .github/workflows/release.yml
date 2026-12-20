@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   release:
@@ -16,8 +17,21 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
-          node-version: 22.x
-          cache: npm
+          node-version: 24.x
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Use npm CLI with Trusted Publishing support
+        run: |
+          npm install --global npm@11.21.3
+          npm --version
+      - name: Verify release tag matches package version
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${VERSION}" >&2
+            exit 1
+          fi
       - run: npm ci
       - run: npm run verify
       - name: Pack tarball
@@ -35,3 +49,5 @@ jobs:
           else
             gh release create "$TAG" "$TARBALL" --title "dsh-tab-workspace $TAG" --generate-notes --verify-tag
           fi
+      - name: Publish to npm with Trusted Publishing and provenance
+        run: npm publish --access public --provenance

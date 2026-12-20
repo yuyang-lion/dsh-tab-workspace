@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes (public preview) |
+| 0.2.x | Yes (public preview) |
 | Older or unlisted builds | No |
 
 ## Reporting a vulnerability

@@ -17,7 +17,7 @@ Reference: [DSH plugin index guide](https://github.com/deepseek-ai/deepseek-harn
 
 - [ ] `npm ci && npm run verify` is green.
 - [ ] CHANGELOG has an entry for the exact version; package.json version matches the intended tag.
-- [ ] `npm whoami` works, or npm Trusted Publishing is configured for this GitHub repo (the local workstation may not be logged in to npm yet).
+- [ ] npm Trusted Publishing is configured for `yuyang-lion/dsh-tab-workspace`: provider GitHub Actions, workflow filename `release.yml`, environment blank, **npm publish** allowed. The package owner or an npm account with publish access must configure this at npmjs.com → package → Settings → Trusted publishing.
 - [ ] GitHub repo is public; description and topics are set; CI is green on `main`.
 - [ ] For the awesome-list PR: repository is **at least 1 day old** and has topic `dsh-plugin`.
 
@@ -26,19 +26,30 @@ Reference: [DSH plugin index guide](https://github.com/deepseek-ai/deepseek-harn
 ```sh
 npm run verify
 git status --short                 # should be clean
-git tag -a v0.2.0 -m "dsh-tab-workspace v0.2.0"
-git push origin main --follow-tags
+VERSION="$(node -p "require('./package.json').version")"
+git tag -a "v$VERSION" -m "dsh-tab-workspace v$VERSION"
+git push origin main "v$VERSION"
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`: it rebuilds, tests, packs a `.tgz` and creates a GitHub Release with generated notes. Wait for the run to pass.
+Pushing a `v*` tag runs [`.github/workflows/release.yml`](../.github/workflows/release.yml). The job:
 
-Publish the exact tested version to npm (after `npm login`, or via a trusted-publishing CI job):
+- checks that the tag is exactly `v<package.json version>` before doing any external work;
+- installs Node 24 and npm 11.21.3 (the minimum for OIDC is Node 22.14 / npm 11.5.1), then runs `npm ci`, `npm run verify`, and `npm pack`;
+- creates or updates the GitHub Release with the tarball and generated notes;
+- publishes the exact tagged version to npm with `npm publish --access public --provenance`. Authentication is the short-lived GitHub OIDC token; no `NPM_TOKEN` secret is required or stored.
+
+Wait for the Release workflow to finish successfully. Verify the release and its provenance from a fresh shell:
 
 ```sh
-npm publish --access public --provenance
+gh run list -R yuyang-lion/dsh-tab-workspace --workflow release.yml --limit 3
+npm view "dsh-tab-workspace@$VERSION" version dist.integrity dist.attestations --json
 ```
 
-Verify from a **disposable DSH profile**: install `dsh-tab-workspace@<version>` (explicit version is important: pnpm may defer brand-new releases for 24h), enable it and run [VERIFICATION.md](VERIFICATION.md).
+Then verify from a **disposable DSH profile**: install `dsh-tab-workspace@<version>` (explicit version is important: pnpm may defer brand-new releases for 24h), enable it and run [VERIFICATION.md](VERIFICATION.md).
+
+### One-time bootstrap (already completed for 0.2.0)
+
+npm only accepts a Trusted Publisher configuration for a package that already exists. The package was therefore bootstrapped once by publishing the v0.2.0 tarball with a short-lived granular access token. That token must be revoked after the Trusted Publisher connection is validated. Do not add it to GitHub secrets or repeat this for later releases: 0.2.1 and onward are published by the tag workflow through OIDC, which npm automatically records with provenance for a public repository and public package.
 
 ## 2. Own Discover index (optional but recommended)
 
@@ -94,6 +105,7 @@ Notes:
 
 - [ ] GitHub Release exists and includes `dsh-tab-workspace-<version>.tgz`.
 - [ ] `npm view dsh-tab-workspace version` returns the release.
+- [ ] `npm view dsh-tab-workspace@<version> dist.attestations` shows the provenance attestation and the Release workflow run succeeded using OIDC.
 - [ ] A clean DSH profile installs by name, enables the bundle, and shows the tab strip.
 - [ ] Own Discover index source lists the plugin; install works from it.
 - [ ] dshmarket shows the plugin after the awesome-list PR merges; install works from it.

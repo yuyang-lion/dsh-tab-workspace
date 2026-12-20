@@ -10,6 +10,17 @@ All notable changes to this project are documented here. The format follows [Kee
 - Compatibility runs against newer DSH releases.
 - Optional tab overflow menu/search and further accessibility testing.
 
+## [0.2.1] - 2026-12-20
+
+### Added
+
+- First npm publication of `dsh-tab-workspace`; the package is now installable by name.
+- GitHub Actions releases publish to npm through OIDC Trusted Publishing with provenance; no long-lived npm token is stored in the repository.
+
+### Changed
+
+- The release workflow verifies that the pushed tag matches `package.json`, uses Node 24 with npm 11.21.3, and runs on `actions/checkout@v7` and `actions/setup-node@v7`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

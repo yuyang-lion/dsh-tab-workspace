@@ -2,13 +2,14 @@
 
 This roadmap is directional, not a promise of dates. Priorities change with beta feedback.
 
-## 0.2.0 — tab management (current)
+## 0.2.x — tab management (current)
 
 - Hardened prototype: modular source, generated client bundle, tests and CI.
 - Core tabs, pinned Chat, `+` picker, keyboard, persistence/restore, layout resilience.
 - Drag to reorder tabs (pinned Chat stays first) with persisted order.
 - Tab context menu: Close, Close others, Close to the right, Reopen closed tab.
 - Reopen closed tab from the context menu and `+` picker (in-memory, up to 25 entries).
+- Patch 0.2.1 publishes the package on npm through GitHub Actions Trusted Publishing with provenance.
 
 ## 0.1.0 — public preview
 

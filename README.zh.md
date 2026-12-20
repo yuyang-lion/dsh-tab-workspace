@@ -13,9 +13,9 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 
 ## 当前状态
 
-- **v0.2.0 公开预览版**（2026 年 12 月）。
+- **v0.2.1 公开预览版**（2026 年 12 月）。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证；Windows、Linux、Web 版尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
-- 正式包名 `dsh-tab-workspace`。若 npm 尚未上架，请先按下面的 GitHub 源码方式安装。
+- 正式包 `dsh-tab-workspace` 已发布到 npm；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## 功能

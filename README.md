@@ -13,9 +13,9 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 
 ## Status
 
-- **v0.2.0 — public preview** (December 2026).
+- **v0.2.1 — public preview** (December 2026).
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS. Windows, Linux and plain Web were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
-- The public package name is `dsh-tab-workspace`. If the npm listing is not live yet, install from GitHub source as shown below.
+- The public package is published on npm as `dsh-tab-workspace`. You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Features
