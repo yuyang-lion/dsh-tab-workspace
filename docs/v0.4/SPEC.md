@@ -10,7 +10,7 @@
 
 **规范用词**：MUST = 发布硬要求；SHOULD = 除非有记录的原因，否则必须；MAY = 可选。
 
-> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。当前实现已覆盖核心上下文模型、独立存储、header slot 与 scoped `+`，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。产品原型快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交接图标](../assets/obsidian-gold-handoff-icon-preview.png)。
+> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。当前实现已覆盖核心上下文模型、独立存储、header slot 与 scoped `+`，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。产品原型快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交给其他智能体 · 蓝色原型](../assets/blue-handoff-prototype.png)。
 
 ## 1. 范围与不变式
 

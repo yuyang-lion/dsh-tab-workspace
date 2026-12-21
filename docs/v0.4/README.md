@@ -25,7 +25,7 @@
 
 - [上下文标签原型总览](../assets/context-scoped-tabs-overview.png)：当前左侧上下文的根标签、子标签和 `+`，切走时整组替换。
 - [上下文标签交互状态](../assets/context-scoped-tabs-interaction-states.png)：默认、悬停、按下、已交接等状态与会话头部形态。
-- [曜石黑金交接图标预览](../assets/obsidian-gold-handoff-icon-preview.png)：将机器人交接 glyph 替换为双箭头交换图标的大/小尺寸黑金状态。
+- [交给其他智能体 · 蓝色原型](../assets/blue-handoff-prototype.png)：会话标题右侧蓝色入口、目标智能体选择、交接进行中/完成，以及交互与视觉契约。
 
 这些图片是 Figma 原型的仓库内快照，便于离线评审；最新可编辑版本仍以文首 Figma 链接为准。
 

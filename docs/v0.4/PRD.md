@@ -11,7 +11,7 @@
 
 > 本文回答「为什么做、做给谁、目标是什么、验收什么」。数据模型、状态转换、视觉/无障碍细节、宿主适配和降级契约见 [SPEC.md](SPEC.md)。
 
-> 截至 2026-12-22，目标行为已在当前源码中实现并通过 54/54 自动化测试；这不等同于产品已发布或发布清单已全部验收。实际覆盖范围、未测链路和证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。产品原型快照：[上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png)、[交接图标](../assets/obsidian-gold-handoff-icon-preview.png)。
+> 截至 2026-12-22，目标行为已在当前源码中实现并通过 54/54 自动化测试；这不等同于产品已发布或发布清单已全部验收。实际覆盖范围、未测链路和证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。产品原型快照：[上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png)、[交给其他智能体 · 蓝色原型](../assets/blue-handoff-prototype.png)。
 
 ## 1. 产品摘要
 

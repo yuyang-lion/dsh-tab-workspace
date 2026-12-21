@@ -41,9 +41,9 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 
 [![上下文标签交互状态](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
 
-配套图标方案把机器人交接图形替换为已批准的双箭头交换图标，覆盖默认、悬停、按下和已交接四种状态，以及 16–18 px 小按钮变体。
+**交给其他智能体**是 v0.4 的关键工作流。蓝色入口保留在 DSH 原生会话标题右侧；选择目标智能体后，当前上下文转入目标会话，来源会话保留只读摘要与返回入口。原型覆盖默认、选择目标、进行中和完成四种状态。
 
-[![曜石黑金交接图标预览](docs/assets/obsidian-gold-handoff-icon-preview.png)](docs/assets/obsidian-gold-handoff-icon-preview.png)
+[![蓝色交给其他智能体原型](docs/assets/blue-handoff-prototype.png)](docs/assets/blue-handoff-prototype.png)
 
 为什么做、做什么见 [产品需求文档 PRD](docs/PRD.md)；状态机、存储上限、键盘/焦点契约、视觉参数、验收标准及已知设计与实现差异见 [功能与交互规范 SPEC](docs/SPEC.md)。
 

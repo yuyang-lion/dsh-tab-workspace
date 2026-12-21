@@ -41,9 +41,9 @@ The latest product prototype changes tab ownership from one global strip to **on
 
 [![Context-scoped tabs interaction states](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
 
-The matching icon study replaces the robot/hand-off glyph with an approved two-arrow exchange icon across default, hover, pressed and completed states, including the small 16–18 px button variants.
+**Hand off to another agent** is a key workflow in the v0.4 prototype. The blue entry stays in DSH's native conversation header; choosing a target agent moves the active context to that conversation while the source keeps a read-only summary and a return path. The prototype covers default, target selection, in-progress and completed states.
 
-[![Obsidian gold handoff icon preview](docs/assets/obsidian-gold-handoff-icon-preview.png)](docs/assets/obsidian-gold-handoff-icon-preview.png)
+[![Blue handoff-to-agent prototype](docs/assets/blue-handoff-prototype.png)](docs/assets/blue-handoff-prototype.png)
 
 The why and what live in the [PRD](docs/PRD.md); state machines, storage limits, keyboard/focus contracts, visual values, acceptance criteria and known design-to-implementation deltas live in the [SPEC](docs/SPEC.md).
 

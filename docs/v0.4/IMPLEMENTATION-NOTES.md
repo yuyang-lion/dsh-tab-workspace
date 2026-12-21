@@ -79,4 +79,6 @@
 - 2026-12-22：v0.4 PRD/SPEC/README 状态同步为「已实现为开发候选、未发布」，并在根目录 README（中英）与 v0.4 文档索引加入产品原型快照：
   [`docs/assets/context-scoped-tabs-overview.png`](../assets/context-scoped-tabs-overview.png)、
   [`docs/assets/context-scoped-tabs-interaction-states.png`](../assets/context-scoped-tabs-interaction-states.png)、
-  [`docs/assets/obsidian-gold-handoff-icon-preview.png`](../assets/obsidian-gold-handoff-icon-preview.png)。
+  [`docs/assets/blue-handoff-prototype.png`](../assets/blue-handoff-prototype.png)。
+
+2026-12-22 原型修订：用户指出「交给其他智能体」是重要功能，要求不要黑金双箭头方案并统一保持蓝色。新的蓝色原型覆盖会话头部入口、目标选择、进行中、完成态与交互契约；旧的曜石黑金图标快照已从仓库移除。该图是产品方向原型，不代表当前本地源码已经实现跨会话交接运行时。
