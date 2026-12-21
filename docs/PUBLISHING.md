@@ -80,7 +80,7 @@ Replace `publishTimestamp` with the actual Unix seconds from the npm release and
 
 ## 3. Community Plugin Market via awesome-dsh-plugin
 
-Submit only after the chosen release is on npm and installable. This submission uses **v0.3.0**, the current npm `latest`; 0.2.x was not submitted. The repository must be more than 24 hours old. Our repository was created at `2026-12-19T12:04:39Z`, so PR #24823 was opened at about 15 hours of age; the age-gated verdict clears automatically after `2026-12-20T12:04:39Z` and upstream's scheduled re-check re-runs it without a new commit.
+Submit only after the chosen release is on npm and installable. This submission uses **v0.3.0**, the current npm `latest`; 0.2.x was not submitted. The repository must be more than 24 hours old. The repository was created at `2026-12-19T12:04:39Z`, so PR #24823 was opened at about 15 hours of age. It crossed the 1-day threshold at `2026-12-20T12:04:39Z`; the gate says the age verdict should refresh through upstream's scheduled re-check without a new commit. Check the dated status below rather than assuming the verdict has refreshed.
 
 Open a PR adding exactly one file, `data/plugins/yuyang-lion__dsh-tab-workspace.yml`:
 
@@ -101,10 +101,12 @@ Notes:
 - Use the PR description to mention the DSH version tested and that the plugin is client-only / no network.
 - After merge, dshmarket and its Discover index usually pick up the catalogue within a day. Verify by searching the market in a clean DSH profile and installing from it.
 
-### Submission status — 2026-12-20
+### Submission status — checked 2026-12-21
 
-- Opened [awesome-dsh-plugin PR #24823](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823) from the `yuyang-lion/awesome-dsh-plugin` fork, branch `add-yuyang-lion-dsh-tab-workspace` (commit `3e4c0cd011a6dfcc328801202d9a07ea00d8ad30`). It adds only `data/plugins/yuyang-lion__dsh-tab-workspace.yml`; it does not edit generated READMEs.
-- The first PR check is running. The repository-age gate is expected to fail until the 1-day threshold, then upstream's scheduled re-check should clear it; a maintainer still reviews and merges the PR. Until merged, the plugin is **submitted, not yet listed** in dshmarket.
+- Opened [awesome-dsh-plugin PR #24823](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823) from the `yuyang-lion/awesome-dsh-plugin` fork, branch `add-yuyang-lion-dsh-tab-workspace` (head commit `3e4c0cd011a6dfcc328801202d9a07ea00d8ad30`, unchanged). At the 2026-12-21 check it is **OPEN**, `mergedAt: null`, with no labels, no comments and no reviews. The diff still adds only `data/plugins/yuyang-lion__dsh-tab-workspace.yml` (+7 lines); that path is 404 on upstream `main` (GitHub contents API) and exists only on the PR branch.
+- Checks are unchanged since 2026-12-20: `check` **SUCCESS** at `04:05:36Z`; `Submission gate` **FAILURE** at `04:07:21Z`. The gate output is only the repository-age rule: "repository is 0.7 days old (needs 1)"; it says the check re-runs by itself and should clear, with "No need to resubmit, push, or close and reopen; the age bar is the only thing failing here." The repository crossed the 1-day threshold at `2026-12-20T12:04:39Z`, so age is no longer an obstacle, but our check-run has not been refreshed.
+- Upstream's latest scheduled "Re-check gated submissions" run [50703108220](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/actions/runs/50703108220) started at `2026-12-21T00:46:50Z` (log ended around `00:49:08Z`). Its log does not mention #24823; it reports `re-queued 17 pull request(s) (20 blocked, 11 to re-validate, 111 stale-pass candidates)`. No new `Submission gate` check-run exists for our head SHA yet. The remaining blockers are an upstream re-check to clear the stale age verdict and a maintainer merge; do not push or resubmit just for the age gate (its message says not to).
+- Catalogue lookup on 2026-12-21 around `01:05Z`: `https://awesome-dsh-plugin.com/plugins.json` returned HTTP 200 (16,706 plugins, `updated: 2026-12-20`) and `https://dshmarket.com/index.json` returned HTTP 200 (8,685 entries); both had **zero matches** for `dsh-tab-workspace` or `yuyang-lion`. The `awesome-dsh-plugin.com/index.json` copy and jsDelivr `dsh-plugin-catalog/index.json` also had zero matches. So dshmarket cannot find or offer it for install yet; the plugin is **submitted, not yet listed**. npm `dsh-tab-workspace@0.3.0` remains published and separately installable; that is not evidence of a market listing.
 - Official DSH guides currently describe no built-in index source (users add one in Discover). dshmarket reads the awesome-dsh-plugin catalogue, so this is the practical DSH plugin-market submission route; there is no first-party DeepSeek submission endpoint as of this check.
 
 ## 4. Post-release verification
