@@ -2,10 +2,13 @@
 
 This roadmap is directional, not a promise of dates. Priorities change with beta feedback.
 
-## 0.4.x — + native actions (unreleased, current working tree)
+## 0.4.x — context-scoped tabs, upgrade resilience (planning, not implemented)
 
-- The [Figma proposal 05](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) (revised after user review) adds a New content group in `+`: New terminal (with DSH Shell list) and New browser create real tabs in the **central strip**, backed by dynamic DSH main panels and DSH's own terminal/browser body renderers. Shortcut hints use effective DSH bindings only. Native tabs are live-only, independent, switch/reorder/close like other tabs and never return to Chat or open in the right sidebar.
-- Follow-up: release this increment (version, changelog promotion, npm provenance), then complete real Desktop and live model-turn verification.
+- **2026-12-21 planning draft** — the user rejected global accumulation: each left-sidebar menu or conversation is its own context. The middle top strip shows only that context's root, its own `+` children and the `+`; switching away hides but keeps them, switching back restores the whole layout (Orca-style, without splits). Start with the [v0.4 document set](./v0.4/README.md), final [Figma 06](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189) and [PRD](./v0.4/PRD.md) / [SPEC](./v0.4/SPEC.md).
+- **Final prototype details**: the conversation context keeps DSH's native title row, PTC, tools and secondary navigation below; the only added control is `+` after PTC, and the duplicate 对话 secondary entry is removed. A Figma state for conversation contexts with added children still has to be drawn before UI implementation.
+- **Upgrade resilience is a release gate**: DSH HostPort capability probes, fail-open when contracts are missing, no monkey-patching host methods, narrow tested `engines.dsh`, and a real upgrade/clean-install matrix. Complete zero-maintenance compatibility with arbitrary future DSH releases cannot be promised while DSH is pre-1.0. See [development plan](./v0.4/DEVELOPMENT-PLAN.md), [test plan](./v0.4/TEST-PLAN.md), [risk assessment](./v0.4/RISK-ASSESSMENT.md).
+- **Order**: Phase 0 host-contract spike (left-nav source, header integration, native content lifetime) → pure state → HostPort/controller → UI/accessibility → `+` children/native content → persistence/upgrade drills → full verification. Docs and prototypes only so far; nothing in v0.4 is released.
+- **Previous exploratory increment (unreleased, now needs rework)**: the Figma 05 `+` menu, Shell picker and real DSH terminal/browser bodies in the central area remain useful exploration. The existing global `tabs` model is superseded by the context plan above and must not be released as v0.4. The old increment stays in history for rollback only.
 - Follow-up from 0.3.0 review: fix keyboard focus after choosing a `+` picker panel row or Reopen, and consider a Figma state for the running ring.
 
 ## 0.3.x — activity visibility (released)

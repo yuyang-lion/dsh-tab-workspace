@@ -2,6 +2,8 @@
 
 DSH Tab Workspace is a **client-only DSH Web UI plugin**. It contributes one entry to the `shell.overlay` list slot and observes DSH's existing main-panel selection; it never replaces the layout, registers a main panel, or adds model-facing tools.
 
+> **v0.4 planning note (2026-12-21):** this page documents the released v0.3.0 baseline plus the earlier unreleased central native-actions increment. The next version moves to context-scoped tabs and a strict HostPort/fail-open boundary; see [docs/v0.4/README.md](./v0.4/README.md), [SPEC](./v0.4/SPEC.md) and [RISK-ASSESSMENT](./v0.4/RISK-ASSESSMENT.md). The code has not been refactored yet; do not treat the current architecture as satisfying the v0.4 upgrade contract.
+
 ## Source map
 
 | File | Responsibility |
