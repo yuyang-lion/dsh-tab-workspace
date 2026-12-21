@@ -2,13 +2,13 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档状态 | **规划草案 / 尚未实现**（2026-12-21）；npm `latest` 仍是 v0.3.0 |
-| 目标版本 | 下一功能版本 **v0.4.0**（规划名；不代表已发版或版本号已写入 `package.json`） |
+| 文档状态 | **开发候选实现，已提交源码仓库、未发版**（2026-12-22）；npm `latest` 仍是 v0.3.0 |
+| 目标版本 | 下一功能版本 **v0.4.0**（规划名；尚未 bump `package.json`，请勿发布当前工作树） |
 | 设计依据 | [Figma · 06 提案 · 标签跟随左侧上下文](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189) 及用户最终反馈 |
-| 仓库基线 | `main` 的 `bb9164d`；包含当前已发布 v0.3.0、未发布的「+ 原生动作进入中间标签」实现，以及第 06 页原型修订 |
+| 仓库基线 | 规划基线为 `8f92f3c`；2026-12-22 将 v0.4 实现、文档与原型一并提交到当前分支；尚未发布 npm 或 bump 版本 |
 | 文档语言 | 简体中文；需求/规范使用 MUST / SHOULD / MAY |
 
-> 本目录描述的是**接下来要实现的契约**，不是当前代码已经具备的能力。当前已发布行为和证据见 [VERIFICATION](../VERIFICATION.md)、[COMPATIBILITY](../COMPATIBILITY.md) 与 [SPEC](../SPEC.md)。本规划版本发布前，[PRD](../PRD.md) / [SPEC](../SPEC.md) 中的旧「全局累计标签」语义仍然描述已发布实现，但不作为新版本的验收依据。
+> 本目录同时保留评审时的原始契约与实现状态。**当前提交已实现上下文标签核心、独立存储、官方 header action slot、上下文内 `+`、原生终端/浏览器和停止清理；但完整升级矩阵、部分 P0 无障碍/原生 Desktop 验证尚未完成，不能把本目录当作“已发布/完全验收”声明。** 实际实现范围、偏差与现场证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。已发布 v0.3.0 的行为仍以 [VERIFICATION](../VERIFICATION.md)、[COMPATIBILITY](../COMPATIBILITY.md) 与 [SPEC](../SPEC.md) 为准；本文中旧全局累计标签语义已被 v0.4 代码替换。
 
 ## 文档导航
 
@@ -19,6 +19,15 @@
 | [DEVELOPMENT-PLAN.md](DEVELOPMENT-PLAN.md) | 先验证什么、拆成哪些阶段、改动哪些模块、依赖/门槛/工期/回滚 |
 | [TEST-PLAN.md](TEST-PLAN.md) | 测什么、用什么环境和宿主矩阵、哪些用例是发布硬门槛、如何证明升级安全 |
 | [RISK-ASSESSMENT.md](RISK-ASSESSMENT.md) | 哪些地方会坏、概率与影响、如何监控/隔离/降级、残余风险与停止条件 |
+| [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md) | 本地工作实际实现了什么、和计划的偏差、已跑/未跑的证据与发版前缺口 |
+
+## 产品原型
+
+- [上下文标签原型总览](../assets/context-scoped-tabs-overview.png)：当前左侧上下文的根标签、子标签和 `+`，切走时整组替换。
+- [上下文标签交互状态](../assets/context-scoped-tabs-interaction-states.png)：默认、悬停、按下、已交接等状态与会话头部形态。
+- [曜石黑金交接图标预览](../assets/obsidian-gold-handoff-icon-preview.png)：将机器人交接 glyph 替换为双箭头交换图标的大/小尺寸黑金状态。
+
+这些图片是 Figma 原型的仓库内快照，便于离线评审；最新可编辑版本仍以文首 Figma 链接为准。
 
 ## 一句话产品规则
 

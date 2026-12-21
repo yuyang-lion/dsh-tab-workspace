@@ -3,72 +3,40 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
-
-function loadBundle() {
-  let registered = null;
-  const window = { __ModuleLoader__: { load(definition) { registered = definition; } } };
-  new Function('window', source)(window);
-  return registered;
-}
-
-function minimalReact() {
-  return {
-    Component: class Component { constructor(props) { this.props = props; this.state = {}; } },
-    Fragment: 'Fragment',
-    createElement: function () { return null; },
-    useRef: function () { return { current: null }; },
-    useState: function (value) { return [typeof value === 'function' ? value() : value, function () {}]; },
-    useEffect: function () {},
-    useLayoutEffect: function () {},
-    useSyncExternalStore: function (subscribe, getSnapshot) { return getSnapshot(); }
-  };
-}
+function loadBundle() { let registered = null; const window = { __ModuleLoader__: { load(definition) { registered = definition; } } }; new Function('window', source)(window); return registered; }
+function minimalReact() { return { Component: class Component { constructor(props) { this.props = props; this.state = {}; } }, Fragment: 'Fragment', createElement() { return null; }, useRef() { return { current: null }; }, useState(value) { return [typeof value === 'function' ? value() : value, function () {}]; }, useEffect() {}, useLayoutEffect() {}, useCallback(fn) { return fn; }, useSyncExternalStore(subscribe, getSnapshot) { return getSnapshot(); } }; }
 
 test('built client registers a module-table factory under the public package name', () => {
-  const definition = loadBundle();
-  assert.equal(definition.id, 'dsh-tab-workspace');
-  assert.equal(typeof definition.factory, 'function');
-  const plugin = definition.factory(function (id) {
-    if (id === 'react') return minimalReact();
-    throw new Error('unexpected external import: ' + id);
-  });
+  const definition = loadBundle(); assert.equal(definition.id, 'dsh-tab-workspace'); assert.equal(typeof definition.factory, 'function');
+  const plugin = definition.factory(function (id) { if (id === 'react') return minimalReact(); if (id === 'react-dom') return { createPortal(node) { return node; } }; throw new Error('unexpected external import: ' + id); });
   assert.equal(typeof plugin.apply, 'function');
   assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts']);
 });
 
-test('apply contributes exactly one locale dictionary and one shell.overlay bar entry', () => {
+test('apply registers the overlay and the native conversation header action group using one runtime', () => {
   const definition = loadBundle();
-  const plugin = definition.factory(function (id) {
-    if (id === 'react') return minimalReact();
-    throw new Error('unexpected external import: ' + id);
-  });
-  const effects = [];
-  const registered = [];
-  let injected = null;
+  const plugin = definition.factory(function (id) { if (id === 'react') return minimalReact(); if (id === 'react-dom') return { createPortal(node) { return node; } }; throw new Error('unexpected external import: ' + id); });
+  const effects = []; const registered = []; const injections = []; let dictionaries = 0;
   const ctx = {
     effect(callback) { const off = callback(); if (typeof off === 'function') effects.push(off); },
-    locale: {
-      register: function () { return function () {}; },
-      subscribe: function () { return function () {}; }
-    },
+    get(name) { if (name === 'sidebarRightTabs' || name === 'webTerminals' || name === 'shortcuts') return undefined; return undefined; },
+    locale: { register() { dictionaries += 1; return function () {}; }, subscribe() { return function () {}; } },
+    layout: { panelInfo: { getSnapshot() { return { activePanelId: null }; }, subscribe() { return function () {}; } }, selectPanel() {} },
     slots: {
-      inject(name, callback) { injected = { name, off: callback() }; },
+      inject(name, callback) { injections.push(name); const off = callback(); return typeof off === 'function' ? off : function () {}; },
       register(options, component) { registered.push({ options, component }); return function () {}; },
-      subscribe() { return function () {}; },
-      entriesOfSlot() { return []; }
-    },
-    layout: {
-      panelInfo: { getSnapshot() { return { activePanelId: null }; }, subscribe() { return function () {}; } },
-      selectPanel() {}
+      subscribe() { return function () {}; }, entriesOfSlot() { return []; }
     }
   };
   plugin.apply(ctx);
-  assert.equal(injected.name, 'shell.overlay');
-  assert.equal(registered.length, 1);
-  assert.equal(registered[0].options.name, 'shell.overlay');
-  assert.equal(registered[0].options.id, 'tab-workspace-bar');
-  assert.equal(registered[0].options.locale, 'tabWorkspace');
-  const injectedProps = registered[0].options.inject();
-  assert.equal(typeof injectedProps.tabWorkspaceRuntime.subscribe, 'function');
-  for (const off of effects) off();
+  assert.equal(dictionaries, 1);
+  assert.deepEqual(injections, ['shell.overlay', 'conversation.session.header.actions']);
+  assert.deepEqual(registered.map(r => r.options.name), ['shell.overlay', 'conversation.session.header.actions']);
+  assert.equal(registered[0].options.id, 'tab-workspace-bar'); assert.equal(registered[1].options.id, 'tab-workspace-context-actions');
+  assert.equal(registered[0].options.locale, 'tabWorkspace'); assert.equal(registered[1].options.locale, 'tabWorkspace');
+  assert.equal(registered[1].options.order, 100);
+  const overlayProps = registered[0].options.inject(); const headerProps = registered[1].options.inject('session-main');
+  assert.equal(typeof overlayProps.tabWorkspaceRuntime.subscribe, 'function');
+  assert.equal(overlayProps.tabWorkspaceRuntime, headerProps.tabWorkspaceRuntime); assert.equal(headerProps.sessionId, 'session-main');
+  for (const off of effects.splice(0).reverse()) off();
 });

@@ -17,3 +17,6 @@ coverage/
 .vscode/
 *.log
 *.local
+
+# Figma tool cache/raw exports: curated prototype snapshots live in docs/assets/
+.figma/

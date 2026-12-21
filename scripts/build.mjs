@@ -21,7 +21,7 @@ const result = await build({
   format: 'cjs',
   platform: 'browser',
   target: ['chrome114'],
-  external: ['react'],
+  external: ['react', 'react-dom'],
   loader: { '.css': 'text' },
   minify: true,
   legalComments: 'none',

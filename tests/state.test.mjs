@@ -1,150 +1,184 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CONVERSATION,
-  MAX_TABS,
-  normalizeTabs,
-  parseStored,
-  serializeState,
-  openPanel,
-  closePanel,
-  closeOtherTabs,
-  closeTabsToRight,
-  reorderTabs,
-  pruneToLive,
-  resolveRestore,
-  resolveLabel
+  BASE_TAB, LEGACY_STORAGE_KEY, MAX_CHILDREN, MAX_CLOSED_PER_CONTEXT, MAX_PERSISTED_CONTEXTS, STORAGE_KEY,
+  activateContext, addChild, closeChild, closeOtherChildren, closeRightChildren, conversationKey,
+  createWorkspaceState, ensureContext, getLayout, panelKey, panelTabId, parseContextKey,
+  parseStoredWorkspace, prunePanels, reorderChildren, serializeWorkspace, setActiveTab
 } from '../src/state.js';
 
-test('normalizeTabs pins conversation first and removes invalid or duplicate entries', () => {
-  assert.deepEqual(normalizeTabs(null), [CONVERSATION]);
-  assert.deepEqual(normalizeTabs('not-an-array'), [CONVERSATION]);
-  assert.deepEqual(normalizeTabs(['alpha', CONVERSATION, 'alpha', '', 42, null, 'beta']), [CONVERSATION, 'alpha', 'beta']);
-  assert.equal(normalizeTabs(['a', 'b', 'c', 'd'], 3).length, 3);
-  assert.deepEqual(normalizeTabs(['a', 'b', 'c', 'd'], 3), [CONVERSATION, 'a', 'b']);
-  assert.equal(MAX_TABS > 1, true);
+test('context keys distinguish panel and conversation namespaces and reject malformed ids', () => {
+  assert.equal(conversationKey('s-1'), 'conversation:s-1');
+  assert.equal(panelKey('plugins'), 'panel:plugins');
+  assert.deepEqual(parseContextKey('conversation:s-1'), { kind: 'conversation', id: 's-1' });
+  assert.deepEqual(parseContextKey('panel:panel:plugins'), { kind: 'panel', id: 'panel:plugins' });
+  for (const bad of [null, undefined, '', 'conversation:', 'panel:', 'other:x', {}, 'x'.repeat(530)]) assert.equal(parseContextKey(bad), null);
+  assert.equal(panelTabId('plugins'), 'panel:plugins');
+  assert.equal(STORAGE_KEY, 'dsh.tabworkspace.contexts.v1');
+  assert.equal(LEGACY_STORAGE_KEY, 'dsh.tabworkspace.v1');
 });
 
-test('parseStored recovers from corrupt and hostile values without throwing', () => {
-  assert.deepEqual(parseStored(null), { tabs: [CONVERSATION], active: CONVERSATION });
-  assert.deepEqual(parseStored('{ not json'), { tabs: [CONVERSATION], active: CONVERSATION });
-  assert.deepEqual(parseStored('[]'), { tabs: [CONVERSATION], active: CONVERSATION });
-  assert.deepEqual(parseStored(JSON.stringify({ tabs: ['alpha', 'alpha', 7], active: 'alpha' })), { tabs: [CONVERSATION, 'alpha'], active: 'alpha' });
-  assert.deepEqual(parseStored({ tabs: ['alpha', 'beta'], active: 'missing' }), { tabs: [CONVERSATION, 'alpha', 'beta'], active: CONVERSATION });
-  assert.deepEqual(parseStored({ tabs: ['alpha'], active: CONVERSATION }), { tabs: [CONVERSATION, 'alpha'], active: CONVERSATION });
+test('new contexts start with no children and an implicit base tab', () => {
+  const state = createWorkspaceState();
+  assert.deepEqual(getLayout(state, 'panel:any'), { children: [], active: BASE_TAB });
+  assert.deepEqual(getLayout(activateContext(state, 'panel:plugins'), 'panel:plugins').children, []);
 });
 
-test('serializeState round-trips and never persists an out-of-list active id', () => {
-  const raw = serializeState([CONVERSATION, 'alpha', 'beta'], 'beta');
-  assert.deepEqual(JSON.parse(raw), { tabs: [CONVERSATION, 'alpha', 'beta'], active: 'beta' });
-  assert.deepEqual(parseStored(raw), { tabs: [CONVERSATION, 'alpha', 'beta'], active: 'beta' });
-  assert.deepEqual(JSON.parse(serializeState([CONVERSATION, 'alpha'], 'other')), { tabs: [CONVERSATION, 'alpha'], active: CONVERSATION });
+test('switching A to B to A restores each layout; re-clicking the same left item returns to root', () => {
+  let s = createWorkspaceState();
+  s = activateContext(s, 'panel:plugins');
+  s = addChild(s, 'panel:plugins', { kind: 'panel', panelId: 'github' }).state;
+  assert.equal(getLayout(s, 'panel:plugins').active, 'panel:github');
+  s = activateContext(s, 'panel:github');
+  assert.equal(s.activeContextKey, 'panel:github');
+  assert.equal(getLayout(s, 'panel:github').children.length, 0);
+  s = activateContext(s, 'panel:plugins');
+  assert.equal(getLayout(s, 'panel:plugins').active, 'panel:github');
+  assert.equal(getLayout(s, 'panel:plugins').children.length, 1);
+  s = activateContext(s, 'panel:plugins', { resetIfSame: true });
+  assert.equal(getLayout(s, 'panel:plugins').active, BASE_TAB);
 });
 
-test('openPanel appends each panel once and ignores the pinned/invalid ids', () => {
-  const start = [CONVERSATION];
-  const added = openPanel(start, 'alpha');
-  assert.deepEqual(added, [CONVERSATION, 'alpha']);
-  assert.notEqual(added, start);
-  assert.equal(openPanel(added, 'alpha'), added);
-  assert.equal(openPanel(added, CONVERSATION), added);
-  assert.equal(openPanel(added, ''), added);
+test('conversation identities isolate tabs per session and accept panels plus native children', () => {
+  let s = createWorkspaceState();
+  s = activateContext(s, 'conversation:s1');
+  let added = addChild(s, 'conversation:s1', { kind: 'panel', panelId: 'github' });
+  assert.equal(added.added, true);
+  s = added.state;
+  added = addChild(s, 'conversation:s1', { kind: 'panel', panelId: 'github' });
+  assert.equal(added.added, false); assert.equal(added.reason, 'exists');
+  s = activateContext(s, 'conversation:s2');
+  assert.equal(getLayout(s, 'conversation:s2').children.length, 0);
+  s = activateContext(s, 'conversation:s1');
+  assert.equal(getLayout(s, 'conversation:s1').children[0].panelId, 'github');
+  s = addChild(s, 'conversation:s1', { id: 'tabw:terminal:1', kind: 'terminal', sessionId: 's1' }).state;
+  s = addChild(s, 'conversation:s1', { id: 'tabw:terminal:2', kind: 'terminal', sessionId: 's1' }).state;
+  assert.equal(getLayout(s, 'conversation:s1').children.length, 3);
+  assert.equal(getLayout(s, 'conversation:s1').active, 'tabw:terminal:2');
 });
 
-test('openPanel bounds runtime growth by evicting the oldest closable panel', () => {
-  let tabs = [CONVERSATION];
-  for (let i = 1; i < MAX_TABS; i += 1) tabs = openPanel(tabs, 'panel-' + i);
-  assert.equal(tabs.length, MAX_TABS);
-  const before = tabs;
-  const next = openPanel(tabs, 'newest');
-  assert.equal(next.length, MAX_TABS);
-  assert.equal(next[0], CONVERSATION);
-  assert.equal(next.includes('panel-1'), false, 'oldest panel is evicted');
-  assert.equal(next.includes('newest'), true, 'newly selected panel stays represented');
-  assert.deepEqual(tabs, before, 'input array is not mutated');
-  assert.deepEqual(openPanel([CONVERSATION, 'alpha', 'beta'], 'gamma', 3), [CONVERSATION, 'beta', 'gamma']);
-  assert.deepEqual(openPanel([CONVERSATION, 'alpha'], 'beta', 2), [CONVERSATION, 'beta']);
+test('an invalid active tab falls back to base on activation and capacity is enforced without eviction', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'panel:p');
+  for (let i = 0; i < MAX_CHILDREN; i += 1) s = addChild(s, 'panel:p', { kind: 'panel', panelId: 'p' + i }).state;
+  assert.equal(getLayout(s, 'panel:p').children.length, MAX_CHILDREN);
+  const over = addChild(s, 'panel:p', { kind: 'panel', panelId: 'overflow' });
+  assert.equal(over.added, false); assert.equal(over.reason, 'limit'); assert.equal(over.state, s);
+  s = { ...s, contexts: { ...s.contexts, 'panel:p': { ...s.contexts['panel:p'], active: 'missing' } } };
+  s = activateContext(s, 'panel:p');
+  assert.equal(getLayout(s, 'panel:p').active, BASE_TAB);
+  assert.equal(getLayout(s, 'panel:p').children.length, MAX_CHILDREN);
 });
 
-test('closePanel removes inactive tabs without changing the selection', () => {
-  const result = closePanel([CONVERSATION, 'alpha', 'beta'], 'alpha', 'beta');
-  assert.deepEqual(result, { tabs: [CONVERSATION, 'alpha'], active: 'alpha', select: null });
+test('closing the active child follows right neighbour, left neighbour, then root', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'panel:p');
+  for (const id of ['a', 'b', 'c']) s = addChild(s, 'panel:p', { kind: 'panel', panelId: id }).state;
+  s = setActiveTab(s, 'panel:p', 'panel:b');
+  let r = closeChild(s, 'panel:p', 'panel:b');
+  assert.equal(r.active, 'panel:c'); assert.deepEqual(r.state.contexts['panel:p'].children.map(c => c.panelId), ['a', 'c']);
+  r = closeChild(r.state, 'panel:p', 'panel:c');
+  assert.equal(r.active, 'panel:a');
+  r = closeChild(r.state, 'panel:p', 'panel:a');
+  assert.equal(r.active, BASE_TAB); assert.equal(getLayout(r.state, 'panel:p').children.length, 0);
+  assert.equal(closeChild(r.state, 'panel:p', BASE_TAB), null);
+  s = addChild(r.state, 'panel:p', { kind: 'panel', panelId: 'x' }).state; s = addChild(s, 'panel:p', { kind: 'panel', panelId: 'y' }).state; s = setActiveTab(s, 'panel:p', 'panel:y');
+  const inactive = closeChild(s, 'panel:p', 'panel:x'); assert.equal(inactive.active, 'panel:y');
 });
 
-test('closePanel selects the right neighbour, then the left, then conversation', () => {
-  assert.deepEqual(closePanel([CONVERSATION, 'alpha', 'beta', 'gamma'], 'beta', 'beta'), {
-    tabs: [CONVERSATION, 'alpha', 'gamma'], active: 'gamma', select: 'gamma'
-  });
-  assert.deepEqual(closePanel([CONVERSATION, 'alpha', 'beta'], 'beta', 'beta'), {
-    tabs: [CONVERSATION, 'alpha'], active: 'alpha', select: 'alpha'
-  });
-  assert.deepEqual(closePanel([CONVERSATION, 'alpha'], 'alpha', 'alpha'), {
-    tabs: [CONVERSATION], active: CONVERSATION, select: CONVERSATION
-  });
+test('closing others/right stays within the context and never closes the root', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'panel:p');
+  for (const id of ['a', 'b', 'c']) s = addChild(s, 'panel:p', { kind: 'panel', panelId: id }).state;
+  const right = closeRightChildren(s, 'panel:p', 'panel:a');
+  assert.deepEqual(right.state.contexts['panel:p'].children.map(c => c.panelId), ['a']); assert.equal(right.active, 'panel:a');
+  assert.equal(closeRightChildren(right.state, 'panel:p', 'panel:a'), null);
+  const others = closeOtherChildren(s, 'panel:p', 'panel:b');
+  assert.deepEqual(others.state.contexts['panel:p'].children.map(c => c.panelId), ['b']); assert.equal(others.active, 'panel:b'); assert.equal(others.closed.length, 2);
+  const all = closeOtherChildren(s, 'panel:p', BASE_TAB);
+  assert.equal(all.active, BASE_TAB); assert.equal(getLayout(all.state, 'panel:p').children.length, 0);
 });
 
-test('closePanel refuses the pinned conversation tab and unknown ids', () => {
-  assert.equal(closePanel([CONVERSATION, 'alpha'], 'alpha', CONVERSATION), null);
-  assert.equal(closePanel([CONVERSATION, 'alpha'], 'alpha', 'missing'), null);
-  assert.equal(closePanel([CONVERSATION], CONVERSATION, CONVERSATION), null);
+test('reorder only moves children; dropping on base inserts first and root is never a moved tab', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'panel:p');
+  for (const id of ['a', 'b', 'c']) s = addChild(s, 'panel:p', { kind: 'panel', panelId: id }).state;
+  assert.deepEqual(getLayout(reorderChildren(s, 'panel:p', 'panel:c', 'panel:a', false), 'panel:p').children.map(c => c.panelId), ['c', 'a', 'b']);
+  assert.deepEqual(getLayout(reorderChildren(s, 'panel:p', 'panel:c', BASE_TAB, true), 'panel:p').children.map(c => c.panelId), ['c', 'a', 'b']);
+  assert.equal(reorderChildren(s, 'panel:p', BASE_TAB, 'panel:a', false), s);
+  assert.equal(reorderChildren(s, 'panel:p', 'panel:a', 'panel:a', false), s);
+  assert.equal(getLayout(reorderChildren(s, 'panel:p', 'panel:c', 'panel:a', false), 'panel:p').active, 'panel:c');
 });
 
-test('pruneToLive drops unregistered panels and falls back to conversation', () => {
-  const tabs = [CONVERSATION, 'alpha', 'beta', 'gamma'];
-  const live = new Set(['alpha', 'gamma']);
-  assert.deepEqual(pruneToLive(tabs, 'alpha', live), { tabs: [CONVERSATION, 'alpha', 'gamma'], active: 'alpha' });
-  assert.deepEqual(pruneToLive(tabs, 'beta', live), { tabs: [CONVERSATION, 'alpha', 'gamma'], active: CONVERSATION });
-  const nothingLive = pruneToLive(tabs, 'gamma', new Set());
-  assert.deepEqual(nothingLive, { tabs: [CONVERSATION], active: CONVERSATION });
+test('prune removes only unavailable panel children and falls back to base when active disappears', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'panel:p');
+  s = addChild(s, 'panel:p', { kind: 'panel', panelId: 'a' }).state; s = addChild(s, 'panel:p', { id: 'tabw:terminal:1', kind: 'terminal' }).state;
+  const pruned = prunePanels(s, new Set());
+  assert.equal(pruned.changed, true);
+  assert.deepEqual(getLayout(pruned.state, 'panel:p').children.map(c => c.kind), ['terminal']);
+  assert.equal(getLayout(pruned.state, 'panel:p').active, 'tabw:terminal:1');
+  const pruned2 = prunePanels(pruned.state, new Set());
+  assert.equal(pruned2.changed, false); assert.equal(pruned2.state, pruned.state);
 });
 
-test('resolveRestore restores only a still-open saved panel from a conversation start', () => {
-  assert.equal(resolveRestore([CONVERSATION, 'alpha'], 'alpha', CONVERSATION), 'alpha');
-  assert.equal(resolveRestore([CONVERSATION, 'alpha'], 'alpha', 'beta'), null);
-  assert.equal(resolveRestore([CONVERSATION, 'alpha'], 'beta', CONVERSATION), null);
-  assert.equal(resolveRestore([CONVERSATION, 'alpha'], CONVERSATION, CONVERSATION), null);
-  assert.equal(resolveRestore([CONVERSATION, 'alpha'], null, CONVERSATION), null);
+test('serialization writes only schema-1 panel fields, strips native tabs and saves native-active as base', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'conversation:s1');
+  s = addChild(s, 'conversation:s1', { kind: 'panel', panelId: 'github' }).state;
+  s = addChild(s, 'conversation:s1', { id: 'tabw:browser:1', kind: 'browser', sessionId: 's1' }).state;
+  const json = serializeWorkspace(s); const obj = JSON.parse(json);
+  assert.equal(obj.schema, 1); assert.equal(obj.lastContext, 'conversation:s1');
+  assert.deepEqual(obj.contexts['conversation:s1'], { tabs: [{ id: 'panel:github', kind: 'panel', panelId: 'github' }], active: 'base' });
+  assert.equal(json.includes('tabw:'), false); assert.equal(json.includes('sessionId'), false);
+  assert.equal(json.includes('displayTitle'), false);
+  s = addChild(s, 'conversation:s1', { kind: 'panel', panelId: 'github' }).state;
+  s = setActiveTab(s, 'conversation:s1', 'panel:github');
+  assert.equal(JSON.parse(serializeWorkspace(s)).contexts['conversation:s1'].active, 'panel:github');
 });
 
-test('resolveLabel accepts strings and thunks and survives a throwing label', () => {
-  assert.equal(resolveLabel(' Plugins '), ' Plugins ');
-  assert.equal(resolveLabel(() => '插件'), '插件');
-  assert.equal(resolveLabel(() => { throw new Error('boom'); }), '');
-  assert.equal(resolveLabel(''), '');
-  assert.equal(resolveLabel(null), '');
-  assert.equal(resolveLabel(() => '   '), '');
+test('serialization bounds persisted contexts by recency but keeps live-only native contexts only in memory', () => {
+  let s = createWorkspaceState(); s = activateContext(s, 'conversation:native-only');
+  s = addChild(s, 'conversation:native-only', { id: 'tabw:terminal:1', kind: 'terminal' }).state;
+  for (let i = 0; i < MAX_PERSISTED_CONTEXTS + 8; i += 1) {
+    s = activateContext(s, 'panel:p' + i); s = addChild(s, 'panel:p' + i, { kind: 'panel', panelId: 'x' + i }).state;
+  }
+  const obj = JSON.parse(serializeWorkspace(s));
+  assert.equal(Object.keys(obj.contexts).length, MAX_PERSISTED_CONTEXTS);
+  assert.equal('conversation:native-only' in obj.contexts, false);
+  assert.equal('panel:p0' in obj.contexts, false);
+  assert.equal('panel:p' + (MAX_PERSISTED_CONTEXTS + 7) in obj.contexts, true);
 });
 
-
-test('reorderTabs moves panel tabs around the pinned Chat tab', () => {
-  const tabs = [CONVERSATION, 'a', 'b', 'c'];
-  assert.deepEqual(reorderTabs(tabs, 'c', 'b', false), [CONVERSATION, 'a', 'c', 'b']);
-  assert.deepEqual(reorderTabs(tabs, 'a', 'c', true), [CONVERSATION, 'b', 'c', 'a']);
-  assert.deepEqual(reorderTabs(tabs, 'b', null, false), [CONVERSATION, 'a', 'c', 'b']);
-  assert.deepEqual(reorderTabs(tabs, 'c', CONVERSATION, true), [CONVERSATION, 'c', 'a', 'b']);
-  assert.deepEqual(reorderTabs(tabs, 'a', 'a', false), tabs);
-  assert.deepEqual(reorderTabs(tabs, CONVERSATION, 'c', true), tabs);
-  assert.deepEqual(reorderTabs(tabs, 'a', 'missing', false), tabs);
-  assert.deepEqual(reorderTabs(tabs, 'a', 'b', false), tabs);
-  assert.deepEqual(tabs, [CONVERSATION, 'a', 'b', 'c']);
+test('storage parsing tolerates corrupt/future data, deduplicates, caps and ignores native tabs', () => {
+  for (const bad of [null, '', 'not json', [], { schema: 2, contexts: {} }, { schema: 1, contexts: [] }, { schema: 1, contexts: { bad: {} } }]) {
+    assert.deepEqual(parseStoredWorkspace(bad), createWorkspaceState());
+  }
+  const raw = JSON.stringify({ schema: 1, lastContext: 'panel:plugins', contexts: {
+    'panel:plugins': { tabs: [{ id: 'x', kind: 'panel', panelId: 'github' }, { id: 'y', kind: 'panel', panelId: 'github' }, { id: 'tabw:terminal:1', kind: 'terminal' }, null, { kind: 'panel', panelId: '' }], active: 'bad-id' },
+    'bad-context': { tabs: [{ kind: 'panel', panelId: 'x' }], active: 'base' },
+    'conversation:s1': { tabs: [], active: 'base' }
+  } });
+  const parsed = parseStoredWorkspace(raw);
+  assert.deepEqual(Object.keys(parsed.contexts), ['panel:plugins']);
+  assert.equal(parsed.activeContextKey, 'panel:plugins');
+  assert.deepEqual(parsed.contexts['panel:plugins'].children, [{ id: 'panel:github', kind: 'panel', panelId: 'github' }]);
+  assert.equal(parsed.contexts['panel:plugins'].active, BASE_TAB);
 });
 
-test('closeOtherTabs keeps Chat, the context tab and selects it when needed', () => {
-  const tabs = [CONVERSATION, 'a', 'b', 'c'];
-  assert.deepEqual(closeOtherTabs(tabs, 'b', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: 'a', closed: ['b', 'c'] });
-  assert.deepEqual(closeOtherTabs(tabs, 'a', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: null, closed: ['b', 'c'] });
-  assert.deepEqual(closeOtherTabs(tabs, 'b', CONVERSATION), { tabs: [CONVERSATION], active: CONVERSATION, select: CONVERSATION, closed: ['a', 'b', 'c'] });
-  assert.equal(closeOtherTabs(tabs, 'a', 'missing'), null);
-  assert.equal(closeOtherTabs([CONVERSATION, 'a'], 'a', 'a'), null);
-  assert.equal(closeOtherTabs([CONVERSATION], CONVERSATION, CONVERSATION), null);
-});
-
-test('closeTabsToRight removes the suffix and moves selection when its tab closes', () => {
-  const tabs = [CONVERSATION, 'a', 'b', 'c'];
-  assert.deepEqual(closeTabsToRight(tabs, 'c', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: 'a', closed: ['b', 'c'] });
-  assert.deepEqual(closeTabsToRight(tabs, 'a', 'a'), { tabs: [CONVERSATION, 'a'], active: 'a', select: null, closed: ['b', 'c'] });
-  assert.deepEqual(closeTabsToRight(tabs, 'b', 'b'), { tabs: [CONVERSATION, 'a', 'b'], active: 'b', select: null, closed: ['c'] });
-  assert.equal(closeTabsToRight(tabs, 'c', 'c'), null);
-  assert.deepEqual(closeTabsToRight(tabs, 'c', CONVERSATION), { tabs: [CONVERSATION], active: CONVERSATION, select: CONVERSATION, closed: ['a', 'b', 'c'] });
-  assert.equal(closeTabsToRight(tabs, 'a', 'missing'), null);
+test('random operation sequences preserve the core invariants', () => {
+  let seed = 123456789; const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+  const keys = ['panel:a', 'panel:b', 'conversation:s1', 'conversation:s2'];
+  let s = createWorkspaceState();
+  for (let step = 0; step < 800; step += 1) {
+    const key = keys[Math.floor(rand() * keys.length)]; const op = Math.floor(rand() * 7);
+    if (op === 0) s = activateContext(s, key, { resetIfSame: rand() > 0.5 });
+    else if (op === 1) { s = ensureContext(s, key); s = setActiveTab(s, key, 'panel:' + ['a', 'b', 'c'][Math.floor(rand() * 3)]); }
+    else if (op === 2) s = ensureContext(s, key).contexts[key] ? addChild(s, key, { kind: 'panel', panelId: ['a', 'b', 'c', 'd'][Math.floor(rand() * 4)] }).state : s;
+    else if (op === 3) { s = ensureContext(s, key); const kids = getLayout(s, key).children; if (kids.length) { const r = closeChild(s, key, kids[Math.floor(rand() * kids.length)].id); if (r) s = r.state; } }
+    else if (op === 4) { s = ensureContext(s, key); const kids = getLayout(s, key).children; if (kids.length) s = setActiveTab(s, key, kids[Math.floor(rand() * kids.length)].id) || s; }
+    else if (op === 5) { s = ensureContext(s, key); const kids = getLayout(s, key).children; if (kids.length > 1) s = reorderChildren(s, key, kids[Math.floor(rand() * kids.length)].id, kids[Math.floor(rand() * kids.length)].id, rand() > 0.5); }
+    else { s = ensureContext(s, key); const kids = getLayout(s, key).children; if (kids.length) { const r = closeOtherChildren(s, key, kids[Math.floor(rand() * kids.length)].id); if (r) s = r.state; } }
+    for (const k of Object.keys(s.contexts)) {
+      const l = getLayout(s, k); assert.ok(l.children.length <= MAX_CHILDREN);
+      assert.equal(new Set(l.children.map(c => c.id)).size, l.children.length);
+      if (l.active !== BASE_TAB) assert.ok(l.children.some(c => c.id === l.active));
+      const stored = parseStoredWorkspace(serializeWorkspace({ ...s, activeContextKey: k }));
+      for (const sk of Object.keys(stored.contexts)) for (const c of stored.contexts[sk].children) assert.equal(c.kind, 'panel');
+    }
+  }
 });

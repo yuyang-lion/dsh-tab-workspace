@@ -1,807 +1,325 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTabWorkspaceRuntime } from '../src/controller.js';
-import { CONVERSATION, STORAGE_KEY } from '../src/state.js';
-import { nativeTabKind } from '../src/native-tabs.js';
+import { BASE_TAB, LEGACY_STORAGE_KEY, MAX_CHILDREN, STORAGE_KEY, conversationKey, panelKey } from '../src/state.js';
 
 function createStorage(initial) {
   const data = new Map(Object.entries(initial ?? {}));
-  return {
-    getItem(key) { return data.has(key) ? data.get(key) : null; },
-    setItem(key, value) { data.set(key, String(value)); },
-    removeItem(key) { data.delete(key); },
-    read(key) { return data.get(key) ?? null; }
-  };
+  return { getItem(key) { return data.has(key) ? data.get(key) : null; }, setItem(key, value) { data.set(key, String(value)); }, removeItem(key) { data.delete(key); }, read(key) { return data.get(key) ?? null; } };
 }
+
+function makeObservable(initial) {
+  let value = initial; const listeners = new Set();
+  return { getSnapshot() { return value; }, subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }, set(next) { value = next; for (const fn of Array.from(listeners)) fn(); }, emit() { for (const fn of Array.from(listeners)) fn(); }, get listenerCount() { return listeners.size; }, peek() { return value; } };
+}
+
+function activityRecord(running) { return { running, pendingInteraction: undefined, completionUnread: false, completionFailed: false }; }
 
 function createFakeContext(options = {}) {
-  let activePanelId = options.active ?? null;
-  let mainEntries = (options.main ?? ['alpha', 'beta', 'gamma']).map(function (item) {
-    return typeof item === 'string' ? { options: { key: item } } : item;
-  });
-  let sidebarEntries = options.sidebar ?? [];
-  const layoutListeners = new Set();
-  const mainListeners = new Set();
-  const sidebarListeners = new Set();
-  const localeListeners = new Set();
-  const selectCalls = [];
-  let registeredMain = [];
-  function emitMain() { for (const listener of Array.from(mainListeners)) listener(); }
-
-  const ctx = {
-    layout: {
-      panelInfo: {
-        getSnapshot() { return { activePanelId }; },
-        subscribe(listener) {
-          layoutListeners.add(listener);
-          return function () { layoutListeners.delete(listener); };
-        }
-      },
-      selectPanel(id) {
-        selectCalls.push(id);
-        activePanelId = id;
-        for (const listener of Array.from(layoutListeners)) listener();
-      }
-    },
-    slots: {
-      entriesOfSlot(key) {
-        if (key === 'main') return mainEntries.concat(registeredMain.map(function (entry) { return entry; }));
-        if (key === 'sidebar.panellist') return sidebarEntries;
-        return [];
-      },
-      register(options, component) {
-        if (!options || options.name !== 'main' || typeof options.key !== 'string') throw new Error('unsupported fake registration');
-        const entry = { options: options, component: component };
-        registeredMain.push(entry);
-        emitMain();
-        let live = true;
-        return function () {
-          if (!live) return;
-          live = false;
-          registeredMain = registeredMain.filter(function (item) { return item !== entry; });
-          emitMain();
-        };
-      },
-      subscribe(key, listener) {
-        const set = key === 'main' ? mainListeners : key === 'sidebar.panellist' ? sidebarListeners : null;
-        if (!set) return function () {};
-        set.add(listener);
-        return function () { set.delete(listener); };
-      }
-    },
-    locale: {
-      subscribe(listener) {
-        localeListeners.add(listener);
-        return function () { localeListeners.delete(listener); };
-      }
-    }
-  };
-
-  return {
-    ctx,
-    selectCalls,
-    get registeredMain() { return registeredMain; },
-    emitLayout(id) {
-      activePanelId = id;
-      for (const listener of Array.from(layoutListeners)) listener();
-    },
-    emitSlots(kind) {
-      const set = kind === 'main' ? mainListeners : sidebarListeners;
-      for (const listener of Array.from(set)) listener();
-    },
-    emitLocale() { for (const listener of Array.from(localeListeners)) listener(); },
-    setMain(entries) {
-      mainEntries = entries.map(function (item) {
-        return typeof item === 'string' ? { options: { key: item } } : item;
-      });
-    },
-    setSidebar(entries) { sidebarEntries = entries; },
-    listenerCounts() {
-      return [layoutListeners.size, mainListeners.size, sidebarListeners.size, localeListeners.size];
-    }
-  };
-}
-
-function activityRecord(running, extra = {}) {
-  return { running, pendingInteraction: undefined, completionUnread: false, completionFailed: false, ...extra };
-}
-
-function createActivityContext(options = {}) {
-  const fake = createFakeContext(options);
-  let list = options.sessionList ?? {
-    ids: ['main'],
-    byId: { main: { id: 'main', running: options.mainRunning === true, retainedBy: { mainView: 1 } } },
-    projectionsBySession: {}
-  };
-  let statuses = new Map(options.sessionStatuses ?? [['main', activityRecord(options.mainRunning === true)]]);
-  const listListeners = new Set();
-  const statusListeners = new Set();
-  const sessions = {
-    list: {
-      getSnapshot() { return list; },
-      subscribe(listener) { listListeners.add(listener); return function () { listListeners.delete(listener); }; }
-    }
-  };
-  const statusSource = {
-    getSnapshot() { return statuses; },
-    subscribe(listener) { statusListeners.add(listener); return function () { statusListeners.delete(listener); }; }
-  };
-  fake.ctx.sessions = sessions;
-  fake.ctx.uiSession = { sessionStatus: statusSource };
-  fake.ctx.get = function (name) {
-    if (name === 'sessions') return sessions;
-    if (name === 'uiSession.sessionStatus') return statusSource;
-    return undefined;
-  };
-  function notify(set) { for (const listener of Array.from(set)) listener(); }
-  return {
-    ...fake,
-    get registeredMain() { return fake.registeredMain; },
-    setStatus(id, running, extra) {
-      const next = new Map(statuses);
-      next.set(id, activityRecord(running, extra));
-      statuses = next;
-      notify(statusListeners);
-    },
-    deleteStatus(id) {
-      const next = new Map(statuses);
-      next.delete(id);
-      statuses = next;
-      notify(statusListeners);
-    },
-    setSummary(id, patch) {
-      const previous = list.byId[id] || { id, retainedBy: {} };
-      list = { ...list, ids: list.ids.includes(id) ? list.ids : [...list.ids, id], byId: { ...list.byId, [id]: { ...previous, ...patch, id } } };
-      notify(listListeners);
-    },
-    setMainView(id) {
-      const byId = {};
-      for (const key of Object.keys(list.byId)) {
-        byId[key] = { ...list.byId[key], retainedBy: { ...list.byId[key].retainedBy, mainView: key === id ? 1 : 0 } };
-      }
-      list = { ...list, byId };
-      notify(listListeners);
-    },
-    setCatalog(parentId, ids) {
-      list = { ...list, projectionsBySession: { ...list.projectionsBySession, [parentId]: { values: { subagentCatalog: ids.map(function (item) { return typeof item === 'string' ? { id: item } : item; }) } } } };
-      notify(listListeners);
-    },
-    activityListenerCounts() { return [listListeners.size, statusListeners.size]; }
-  };
-}
-
-test('restores the saved active panel only after its main slot is registered', () => {
-  const storage = createStorage({
-    [STORAGE_KEY]: JSON.stringify({ tabs: ['alpha', 'beta'], active: 'beta' })
-  });
-  const fake = createFakeContext({ main: ['alpha'] });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  assert.deepEqual(runtime.getSnapshot(), {
-    tabs: [CONVERSATION, 'alpha', 'beta'], active: CONVERSATION, revision: 0, nativeActions: []
-  });
-
-  runtime.start();
-  assert.deepEqual(runtime.getSnapshot().active, CONVERSATION);
-  assert.deepEqual(fake.selectCalls, []);
-
-  fake.setMain(['alpha', 'beta']);
-  fake.emitSlots('main');
-  assert.equal(runtime.getSnapshot().active, 'beta');
-  assert.deepEqual(fake.selectCalls, ['beta']);
-  runtime.stop();
-});
-
-test('clicking a left menu panel appends a tab, activates it, and persists', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-
-  fake.emitLayout('alpha');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)), {
-    tabs: [CONVERSATION, 'alpha'], active: 'alpha'
-  });
-
-  fake.emitLayout('beta');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'beta']);
-  assert.equal(runtime.getSnapshot().active, 'beta');
-
-  fake.emitLayout(null);
-  assert.equal(runtime.getSnapshot().active, CONVERSATION);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'beta']);
-  runtime.stop();
-});
-
-test('chooseTab and closeTab call selectPanel with the right neighbour / conversation fallback', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-
-  runtime.chooseTab('alpha');
-  assert.deepEqual(fake.selectCalls, ['alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-
-  fake.emitLayout('beta');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'beta']);
-
-  runtime.closeTab('beta');
-  assert.deepEqual(fake.selectCalls, ['alpha', 'alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-
-  runtime.closeTab('alpha');
-  assert.deepEqual(fake.selectCalls, ['alpha', 'alpha', null]);
-  assert.equal(runtime.getSnapshot().active, CONVERSATION);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION]);
-
-  const count = fake.selectCalls.length;
-  runtime.closeTab(CONVERSATION);
-  assert.equal(fake.selectCalls.length, count);
-  runtime.stop();
-});
-
-test('closing an inactive tab keeps the current selection without calling selectPanel', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitLayout('alpha');
-  fake.emitLayout('beta');
-  const before = fake.selectCalls.length;
-  runtime.closeTab('alpha');
-  assert.equal(fake.selectCalls.length, before);
-  assert.equal(runtime.getSnapshot().active, 'beta');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'beta']);
-  runtime.stop();
-});
-
-test('after the grace period unregistered saved tabs are pruned and active falls back to conversation', () => {
-  const storage = createStorage({
-    [STORAGE_KEY]: JSON.stringify({ tabs: ['alpha', 'ghost'], active: 'ghost' })
-  });
-  const fake = createFakeContext({ main: ['alpha'] });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: -1 });
-  runtime.start();
-  fake.emitSlots('main');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-  assert.equal(runtime.getSnapshot().active, CONVERSATION);
-  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)), { tabs: [CONVERSATION, 'alpha'], active: CONVERSATION });
-  runtime.stop();
-});
-
-test('without a grace period, missing panels are kept while live plugins register', () => {
-  const storage = createStorage({
-    [STORAGE_KEY]: JSON.stringify({ tabs: ['alpha', 'late'], active: 'alpha' })
-  });
-  const fake = createFakeContext({ main: ['alpha'] });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitSlots('main');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'late']);
-  runtime.stop();
-});
-
-test('getCatalog follows sidebar order, resolves thunk labels, and adds main-only fallbacks', () => {
-  const fake = createFakeContext({
-    main: [{ options: { key: 'alpha' } }, { options: { key: 'beta' } }, { options: { key: 'gamma' } }],
-    sidebar: [
-      { options: { id: 'alpha', label: () => 'Alpha panel', order: 2 }, component: null },
-      { options: { id: 'beta', label: 'Beta panel', order: 1 }, component: null },
-      { options: { id: 'ghost', label: 'Ghost', order: 0 }, component: null }
-    ]
-  });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
-  const catalog = runtime.getCatalog();
-  assert.deepEqual(catalog.panelMetadata.map(function (item) { return item.id; }), ['beta', 'alpha']);
-  assert.equal(catalog.panelMetadata[1].label, 'Alpha panel');
-  assert.equal(catalog.metadata.get('gamma').label, 'gamma');
-  assert.equal(catalog.metadata.has('ghost'), false);
-  assert.equal(catalog.metadata.get(CONVERSATION), undefined);
-});
-
-test('start/stop are leak-free: every subscription is disposed and stop is idempotent', () => {
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
-  runtime.start();
-  assert.deepEqual(fake.listenerCounts(), [1, 1, 1, 1]);
-  runtime.stop();
-  runtime.stop();
-  assert.deepEqual(fake.listenerCounts(), [0, 0, 0, 0]);
-});
-
-
-test('0.2 — reorderTab persists the new order without changing the active selection', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitLayout('alpha');
-  fake.emitLayout('beta');
-  fake.emitLayout('gamma');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'beta', 'gamma']);
-  assert.equal(runtime.getSnapshot().active, 'gamma');
-
-  assert.equal(runtime.reorderTab('gamma', 'alpha', false), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'gamma', 'alpha', 'beta']);
-  assert.equal(runtime.getSnapshot().active, 'gamma');
-  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)).tabs, [CONVERSATION, 'gamma', 'alpha', 'beta']);
-  assert.equal(runtime.reorderTab('gamma', 'gamma', false), false);
-  assert.equal(runtime.reorderTab(CONVERSATION, 'beta', true), false);
-  runtime.stop();
-});
-
-test('0.2 — closeOtherTabs records history and reopenClosedTab restores in reverse order', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitLayout('alpha');
-  fake.emitLayout('beta');
-  fake.emitLayout('gamma');
-  assert.equal(runtime.hasClosedTab(), false);
-
-  assert.equal(runtime.closeOtherTabs('alpha'), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-  assert.equal(runtime.hasClosedTab(), true);
-  assert.equal(fake.selectCalls[fake.selectCalls.length - 1], 'alpha');
-
-  assert.equal(runtime.reopenClosedTab(), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'gamma']);
-  assert.equal(runtime.getSnapshot().active, 'gamma');
-  assert.equal(runtime.reopenClosedTab(), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'gamma', 'beta']);
-  assert.equal(runtime.getSnapshot().active, 'beta');
-  assert.equal(runtime.hasClosedTab(), false);
-  assert.equal(runtime.reopenClosedTab(), false);
-  runtime.stop();
-});
-
-test('0.2 — closeRightTabs closes the suffix and reopens the most recent closed tab', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitLayout('alpha');
-  fake.emitLayout('beta');
-  fake.emitLayout('gamma');
-
-  assert.equal(runtime.closeRightTabs('alpha'), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-  assert.equal(runtime.hasClosedTab(), true);
-
-  assert.equal(runtime.reopenClosedTab(), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha', 'gamma']);
-  assert.equal(runtime.getSnapshot().active, 'gamma');
-  assert.equal(runtime.hasClosedTab(), true);
-  runtime.stop();
-});
-
-test('0.2 — closeTab keeps a closed history entry and can be reopened', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitLayout('alpha');
-  fake.emitLayout('beta');
-  runtime.closeTab('alpha');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'beta']);
-  assert.equal(runtime.hasClosedTab(), true);
-  assert.equal(runtime.reopenClosedTab(), true);
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'beta', 'alpha']);
-  assert.equal(runtime.getSnapshot().active, 'alpha');
-  runtime.stop();
-});
-
-test('runtime keeps MAX_TABS, evicts the oldest panel, and persists the same active tab', () => {
-  const storage = createStorage();
-  const ids = Array.from({ length: 45 }, function (_, i) { return 'p' + i; });
-  const fake = createFakeContext({ main: ids });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  for (const id of ids) fake.emitLayout(id);
-  const snapshot = runtime.getSnapshot();
-  assert.equal(snapshot.tabs.length, 40);
-  assert.equal(snapshot.tabs[0], CONVERSATION);
-  assert.equal(snapshot.tabs.includes('p0'), false);
-  assert.equal(snapshot.tabs[snapshot.tabs.length - 1], 'p44');
-  assert.equal(snapshot.active, 'p44');
-  const saved = JSON.parse(storage.read(STORAGE_KEY));
-  assert.deepEqual(saved.tabs, snapshot.tabs);
-  assert.equal(saved.active, 'p44');
-  assert.deepEqual(snapshot.tabs.slice(1, 4), ['p6', 'p7', 'p8']);
-  runtime.stop();
-});
-
-test('manually opening a closed panel clears its history entry and cannot flood the 25-slot stack', () => {
-  const storage = createStorage();
-  const fake = createFakeContext();
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  fake.emitLayout('alpha');
-  fake.emitLayout('beta');
-  fake.emitLayout('gamma');
-  runtime.closeTab('gamma');
-  assert.equal(runtime.hasClosedTab(), true);
-  fake.emitLayout('gamma');
-  assert.equal(runtime.hasClosedTab(), false, 'sidebar reopening consumes the closed entry');
-  for (let i = 0; i < 30; i += 1) {
-    runtime.closeTab('gamma');
-    fake.emitLayout('gamma');
-  }
-  runtime.closeTab('alpha');
-  assert.equal(runtime.hasClosedTab(), true);
-  assert.equal(runtime.reopenClosedTab(), true);
-  assert.equal(runtime.getSnapshot().tabs.includes('alpha'), true);
-  assert.equal(runtime.hasClosedTab(), false, 'stale gamma entries must not remain');
-  runtime.stop();
-});
-
-test('reopening a closed panel at the tab limit evicts the oldest panel and keeps selection valid', () => {
-  const storage = createStorage();
-  const ids = Array.from({ length: 40 }, function (_, i) { return 'limit-' + i; });
-  const fake = createFakeContext({ main: ids.concat(['extra']) });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-  for (const id of ids) fake.emitLayout(id);
-  fake.emitLayout('extra');
-  assert.equal(runtime.getSnapshot().tabs.length, 40);
-  assert.equal(runtime.getSnapshot().active, 'extra');
-  runtime.closeTab('extra');
-  assert.equal(runtime.hasClosedTab(), true);
-  assert.equal(runtime.reopenClosedTab(), true);
-  assert.equal(runtime.getSnapshot().tabs.length, 40);
-  assert.equal(runtime.getSnapshot().tabs.includes('extra'), true);
-  assert.equal(runtime.getSnapshot().active, 'extra');
-  runtime.stop();
-});
-
-test('running indicator follows the current session lifecycle and ignores completion-only states', () => {
-  const fake = createActivityContext({ mainRunning: true });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'initial running snapshot is reflected before start');
-  assert.equal(runtime.isTabRunning('alpha'), false, 'only Chat reports session activity');
-  runtime.start();
-  fake.setSummary('main', { running: false });
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'explicit status true wins over summary false');
-  const initialRevision = runtime.getSnapshot().revision;
-  fake.setStatus('main', false, { pendingInteraction: { kind: 'approval' }, completionUnread: true, completionFailed: true });
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'completed/failed/unread or awaiting state without running hides the spinner');
-  assert.equal(runtime.getSnapshot().revision > initialRevision, true);
-  const stoppedRevision = runtime.getSnapshot().revision;
-  fake.setStatus('main', true, { completionUnread: true, completionFailed: true });
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'running wins regardless of previous unread/error flags');
-  assert.equal(runtime.getSnapshot().revision > stoppedRevision, true);
-  fake.setStatus('main', false);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'completion/stop hides immediately');
-  fake.setStatus('main', undefined);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'unknown status does not spin');
-  fake.setSummary('main', { running: true });
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'summary flag is fallback while status is unknown');
-  fake.setStatus('main', false);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'explicit status false overrides stale summary true');
-  runtime.stop();
-  assert.deepEqual(fake.activityListenerCounts(), [0, 0]);
-  const afterStop = runtime.getSnapshot().revision;
-  fake.setStatus('main', true);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false);
-  assert.equal(runtime.getSnapshot().revision, afterStop, 'detached status updates do not emit');
-});
-
-test('only the current main-view session drives the Chat indicator, not other running sessions', () => {
-  const fake = createActivityContext({
-    sessionList: {
-      ids: ['alpha', 'beta'],
-      byId: {
-        alpha: { id: 'alpha', running: false, retainedBy: { mainView: 1 } },
-        beta: { id: 'beta', running: true, retainedBy: {} }
-      },
-      projectionsBySession: {}
-    },
-    sessionStatuses: new Map([['alpha', activityRecord(false)], ['beta', activityRecord(true)]])
-  });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
-  runtime.start();
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'background beta is not what Chat shows');
-  fake.setMainView('beta');
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'selecting the running session starts the indicator');
-  fake.setStatus('alpha', true);
-  assert.equal(runtime.isTabRunning(CONVERSATION), true);
-  fake.setMainView('alpha');
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'new current session is running');
-  fake.setStatus('beta', false);
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'background session status does not alter current indicator');
-  fake.setStatus('alpha', false);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false);
-  runtime.stop();
-});
-
-test('a running direct subagent keeps the indicator visible while the parent session is idle', () => {
-  const fake = createActivityContext({
-    sessionList: {
-      ids: ['main'],
-      byId: {
-        main: { id: 'main', running: false, retainedBy: { mainView: 1 } },
-        child: { id: 'child', running: true, retainedBy: {} }
-      },
-      projectionsBySession: {}
-    },
-    sessionStatuses: new Map([['main', activityRecord(false)], ['child', activityRecord(true)]])
-  });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
-  runtime.start();
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'unrelated running child is ignored before it belongs to the current session');
-  fake.setCatalog('main', ['child']);
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'direct subagent of current main session counts as in progress');
-  fake.setStatus('child', false);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'explicit child stop hides even if summary is stale');
-  fake.deleteStatus('child');
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'child summary running is fallback when status is unknown');
-  fake.setSummary('child', { running: false });
-  assert.equal(runtime.isTabRunning(CONVERSATION), false);
-  fake.setCatalog('main', []);
-  fake.setStatus('child', true);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'child no longer in current session catalog is ignored');
-  runtime.stop();
-});
-
-test('running indicator follows reachable subagent descendants, excluding external and cyclic branches', () => {
-  const fake = createActivityContext({
-    sessionList: {
-      ids: ['main'],
-      byId: {
-        main: { id: 'main', running: false, retainedBy: { mainView: 1 } },
-        child: { id: 'child', running: false, retainedBy: {} },
-        grandchild: { id: 'grandchild', running: true, retainedBy: {} },
-        external: { id: 'external', running: true, retainedBy: {} }
-      },
-      projectionsBySession: {}
-    },
-    sessionStatuses: new Map([
-      ['main', activityRecord(false)],
-      ['child', activityRecord(false)],
-      ['grandchild', activityRecord(true)],
-      ['external', activityRecord(true)]
-    ])
-  });
-  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: createStorage(), graceMs: 1000 });
-  runtime.start();
-  fake.setCatalog('main', ['child']);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'idle parent and directly linked child are not running');
-  fake.setCatalog('child', ['grandchild']);
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'running grandchild of current session counts');
-  fake.setStatus('grandchild', false);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'all descendants stopped hides the indicator');
-  fake.setStatus('child', true);
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'intermediate child running also counts');
-  fake.setStatus('child', false);
-  fake.setStatus('grandchild', true);
-  fake.setCatalog('main', [{ id: 'external', mode: 'external' }, { id: 'child' }]);
-  assert.equal(runtime.isTabRunning(CONVERSATION), true, 'mixed catalog still reaches the internal running descendant');
-  fake.setCatalog('main', [{ id: 'external', mode: 'external' }]);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'external entries are static aliases and are ignored even when a summary reports running');
-  fake.setStatus('external', false);
-  fake.setStatus('grandchild', false);
-  fake.setCatalog('main', ['child']);
-  fake.setCatalog('child', ['grandchild', 'main']);
-  fake.setCatalog('grandchild', ['child']);
-  assert.equal(runtime.isTabRunning(CONVERSATION), false, 'cyclic idle catalogs terminate with hidden indicator');
-  runtime.stop();
-});
-
-/** Add DSH 0.3.0-rc.4-shaped native guides, body entries and terminal/browser controllers to a controller fake. */
-function addNativeServices(base, options = {}) {
-  const ctx = base.ctx;
-  let kinds = new Set(options.kinds ?? ['terminal', 'browser']);
-  let guides = options.guides ?? {};
-  const registryListeners = new Set();
-  const catalogListeners = new Set();
-  let catalog = options.shortcuts ?? [
-    { id: 'terminal.new', keys: ['⌃', String.fromCharCode(96)], aria: 'Control+Backquote' },
-    { id: 'browser.new', keys: ['⌘', 'T'], aria: 'Meta+T' }
+  const initialSession = options.session === undefined ? 's1' : options.session;
+  const initialPanel = options.active === undefined ? null : options.active;
+  let activePanelId = initialPanel; let currentSession = initialSession;
+  const mainEntries = (options.main ?? ['plugins', 'github', 'alpha', 'beta']).map((key) => ({ options: { key } }));
+  const sidebarSpecs = options.sidebar ?? [
+    { id: 'plugins', label: '插件', order: 0 }, { id: 'github', label: 'GitHub', order: 1 },
+    { id: 'alpha', label: 'Alpha', order: 2 }, { id: 'beta', label: 'Beta', order: 3 }
   ];
-  let shellResult = options.shellResult ?? {
-    shells: [{ name: 'zsh', path: '/bin/zsh' }, { name: 'bash', path: '/bin/bash' }],
-    selectedShell: '/bin/zsh'
+  let sidebarEntries = sidebarSpecs.map((item) => ({ options: { id: item.id, label: typeof item.label === 'function' ? item.label : () => item.label, order: item.order ?? 0 }, component: options.iconFor ? options.iconFor(item.id) : null }));
+  let dynamicMain = [];
+  let sessionList = options.sessionList ?? { ids: ['s1', 's2'], byId: { s1: { id: 's1', displayTitle: 'Session One', retainedBy: { mainView: 1 }, running: false }, s2: { id: 's2', displayTitle: 'Session Two', retainedBy: { mainView: 0 }, running: false } }, projectionsBySession: {} };
+  let statuses = new Map(options.statuses ?? [['s1', activityRecord(false)], ['s2', activityRecord(false)]]);
+  let shortcuts = options.shortcuts ?? [{ id: 'terminal.new', keys: ['⌃`'], aria: 'Control+Backquote' }, { id: 'browser.new', keys: ['⌘B'], aria: 'Meta+B' }];
+  let guides = options.guides ?? { terminal: true, browser: true };
+  let openSidebarTabs = [];
+  const layoutObs = makeObservable({ activePanelId });
+  const adapterCurrent = makeObservable({ key: currentSession });
+  const sessionsList = makeObservable(sessionList);
+  const statusObs = makeObservable(statuses);
+  const shortcutsCatalog = makeObservable(shortcuts);
+  const openTabsObs = makeObservable(openSidebarTabs);
+  const sidebarTypesObs = makeObservable({});
+  const localeObs = makeObservable({ revision: 0 });
+  const mainListeners = new Set(); const sidebarListeners = new Set(); const slotEntries = options.slotEntries ?? {};
+  const selectCalls = []; const openSessionCalls = []; const openRightCalls = [];
+  const terminals = { created: [], closed: [], retainCalls: [], selectedShell: undefined, shells: options.shells ?? [{ name: 'zsh', path: '/bin/zsh' }, { name: 'bash', path: '/bin/bash' }], selected: '/bin/zsh',
+    view(sessionId, key, contentId, terminalId, shellPath) { const view = { id: 'host-term-' + (this.created.length + 1), state: makeObservable({ status: 'running' }), close: async () => {} }; this.created.push({ sessionId, key, contentId, terminalId, shellPath, view }); return view; },
+    close(...args) { this.closed.push(args); }, retainTabs(tabs) { this.retainCalls.push(tabs.map(t => ({ ...t }))); },
+    async launchShells(sessionId, signal) { if (this.failShells) throw new Error('shells unavailable'); return { shells: this.shells.slice(), selectedShell: this.selected }; },
+    selectShell(path) { this.selectedShell = path; this.selected = path; } };
+  const terminalBody = options.terminalBody ?? function TerminalBody() { return null; };
+  const browserBody = options.browserBody ?? function BrowserBody() { return null; };
+  const browserEntry = { options: { key: '@deepseek-ai/dsh-client-ui-sidebar-browser', locale: 'sidebarBrowser' }, module: '@deepseek-ai/dsh-client-ui-sidebar-browser', component: browserBody, inject(sessionId, actions) { return { mount() {}, loadUrl() {}, restore() {}, goBack() {}, goForward() {}, reload() {}, setSandbox() {}, keyedHooks: {} }; } };
+  const terminalEntry = { options: { key: '@deepseek-ai/dsh-client-ui-sidebar-terminal', locale: 'sidebarTerminal' }, module: '@deepseek-ai/dsh-client-ui-sidebar-terminal', component: terminalBody };
+  const sidebarRight = { mounted: { getSnapshot: () => currentSession }, openTabs: openTabsObs, openTabIn() { openRightCalls.push('openTabIn'); }, openTab() { openRightCalls.push('openTab'); }, openTabFromTarget() { openRightCalls.push('openTabFromTarget'); } };
+  const sidebarRightTabs = { get(kind) { return guides[kind] ? { guide: [{ id: 'new' }] } : undefined; }, subscribe: sidebarTypesObs.subscribe };
+  const ctx = {
+    get(name) { switch (name) { case 'sessions': return { list: sessionsList }; case 'uiSession.sessionStatus': return statusObs; case 'sidebarRight': return sidebarRight; case 'sidebarRightTabs': return sidebarRightTabs; case 'shortcuts': return { catalog: shortcutsCatalog }; case 'webTerminals': return terminals; case 'uiWorkspace': return { openSession(target) { openSessionCalls.push(target); openSessionCalls.push(target); currentSession = target; adapterCurrent.set({ key: target }); activePanelId = null; layoutObs.set({ activePanelId: null }); } }; default: return undefined; } },
+    layout: { panelInfo: layoutObs, selectPanel(id) { if (id !== null && !mainEntries.some(e => e.options.key === id) && !dynamicMain.some(e => e.options.key === id)) throw new Error('unknown main panel ' + id); selectCalls.push(id); activePanelId = id; layoutObs.set({ activePanelId }); } },
+    slots: { entriesOfSlot(key) { if (key === 'main') return mainEntries.concat(dynamicMain); if (key === 'sidebar.panellist') return sidebarEntries; if (key === 'sidebar.right.pane.tab') return [terminalEntry, browserEntry]; return slotEntries[key] ?? []; }, register(options, component) { if (!options || options.name !== 'main' || typeof options.key !== 'string') return function () {}; const entry = { options, component }; dynamicMain.push(entry); emitMain(); let live = true; return function () { if (!live) return; live = false; dynamicMain = dynamicMain.filter(item => item !== entry); emitMain(); }; }, subscribe(key, fn) { if (key === 'main') { mainListeners.add(fn); return () => mainListeners.delete(fn); } if (key === 'sidebar.panellist') { sidebarListeners.add(fn); return () => sidebarListeners.delete(fn); } return () => {}; } },
+    locale: { subscribe: localeObs.subscribe },
+    uiSession: { adapter: { current: adapterCurrent }, sessionStatus: statusObs },
   };
-  const registry = {
-    get(kind) {
-      if (!kinds.has(kind)) return undefined;
-      return { kind, guide: guides[kind] ?? [{ id: 'new' }] };
-    },
-    subscribe(listener) { registryListeners.add(listener); return function () { registryListeners.delete(listener); }; }
-  };
-  const catalogSource = {
-    getSnapshot() { return catalog; },
-    subscribe(listener) { catalogListeners.add(listener); return function () { catalogListeners.delete(listener); }; }
-  };
-  const shellCalls = [];
-  const terminalViews = [];
-  const terminalCloses = [];
-  const retainCalls = [];
-  const browserMounts = [];
-  const browserInjectCalls = [];
-  let nextTerminalId = 0;
-  const webTerminals = {
-    launchShells(sessionId, signal) { shellCalls.push({ method: 'launchShells', sessionId, signal }); return Promise.resolve(shellResult); },
-    selectShell(path) { shellCalls.push({ method: 'selectShell', path }); },
-    view(sessionId, key, contentId, terminalId, shellPath) {
-      const view = {
-        id: 'host-terminal-' + (++nextTerminalId),
-        state: { getSnapshot() { return { phase: 'idle', writable: false }; }, subscribe() { return function () {}; } },
-        mount() { return function () {}; }, connect() {}, refresh() { return Promise.resolve(); }
-      };
-      terminalViews.push({ sessionId, key, contentId, terminalId, shellPath, view });
-      return view;
-    },
-    close(sessionId, key, contentId, terminalId) { terminalCloses.push({ sessionId, key, contentId, terminalId }); },
-    retainTabs(tabs) { retainCalls.push(Array.isArray(tabs) ? tabs.map(function (tab) { return { sessionId: tab.sessionId, tabId: tab.tabId, contentId: tab.contentId }; }) : tabs); }
-  };
-  const browserInjected = {
-    keyedHooks: { browserState() { return undefined; } },
-    mount(request) { browserMounts.push(request); return function () {}; },
-    loadUrl() {}, restore() {}, goBack() {}, goForward() {}, reload() {}, setSandbox() {}, dispose() { return Promise.resolve(); }, rebind() {}
-  };
-  const terminalEntry = {
-    options: { key: '@deepseek-ai/dsh-client-ui-sidebar-terminal' },
-    component: function FakeTerminalBody() { return null; }, locale: 'sidebarTerminal'
-  };
-  const browserEntry = {
-    options: { key: '@deepseek-ai/dsh-client-ui-sidebar-browser' },
-    component: function FakeBrowserBody() { return null; }, locale: 'sidebarBrowser', store: {},
-    inject(sessionId, actions) { browserInjectCalls.push({ sessionId, actions }); return browserInjected; }
-  };
-  const originalEntriesOfSlot = ctx.slots.entriesOfSlot;
-  ctx.slots.entriesOfSlot = function (key) {
-    if (key === 'sidebar.right.pane.tab') return [terminalEntry, browserEntry];
-    return originalEntriesOfSlot.call(ctx.slots, key);
-  };
-  const sidebarRight = {
-    mounted: { getSnapshot() { return 'main'; } },
-    openTabs: { getSnapshot() { return options.openTabs ?? []; } },
-    // Present in DSH's service even though the corrected integration never calls these to open a terminal/browser.
-    openTabFromTarget() { throw new Error('right-sidebar open should not be called'); },
-    openTabIn() { throw new Error('right-sidebar open should not be called'); },
-    openTab() { throw new Error('right-sidebar open should not be called'); }
-  };
-  ctx.sidebarRight = sidebarRight;
-  ctx.sidebarRightTabs = registry;
-  ctx.shortcuts = { catalog: catalogSource };
-  ctx.webTerminals = webTerminals;
-  const previousGet = ctx.get;
-  ctx.get = function (name, strict) {
-    if (name === 'sidebarRight') return sidebarRight;
-    if (name === 'sidebarRightTabs') return registry;
-    if (name === 'shortcuts') return ctx.shortcuts;
-    if (name === 'webTerminals') return webTerminals;
-    return previousGet ? previousGet.call(ctx, name, strict) : undefined;
-  };
-  return {
-    ...base, shellCalls, terminalViews, terminalCloses, retainCalls, browserMounts, browserInjectCalls,
-    get registeredMain() { return base.registeredMain; },
-    setKinds(next) { kinds = new Set(next); for (const listener of Array.from(registryListeners)) listener(); },
-    setGuides(next) { guides = next; for (const listener of Array.from(registryListeners)) listener(); },
-    setShortcuts(next) { catalog = next; for (const listener of Array.from(catalogListeners)) listener(); },
-    nativeListenerCounts() { return [registryListeners.size, catalogListeners.size]; }
-  };
+  function emitMain() { for (const fn of Array.from(mainListeners)) fn(); }
+  return { ctx, layoutObs, adapterCurrent, sessionsList, statusObs, shortcutsCatalog, openTabsObs, sidebarTypesObs, localeObs, terminals, sidebarRight, sidebarRightTabs, selectCalls, openSessionCalls, openRightCalls, get activePanelId() { return layoutObs.peek().activePanelId; }, get currentSession() { return adapterCurrent.peek().key; }, get dynamicMain() { return dynamicMain; }, get guides() { return guides; }, set guides(value) { guides = value; }, get shortcuts() { return shortcutsCatalog.peek(); }, set shortcuts(value) { shortcuts = value; shortcutsCatalog.set(value); }, get sidebar() { return sidebarEntries; }, setSidebar(specs) { sidebarEntries = specs.map(item => ({ options: { id: item.id, label: () => item.label, order: item.order ?? 0 }, component: item.icon ?? null })); for (const fn of Array.from(sidebarListeners)) fn(); }, removeMain(key) { const i = mainEntries.findIndex(e => e.options.key === key); if (i !== -1) mainEntries.splice(i, 1); emitMain(); }, emitMain, setMainViews(ids) { sessionList = { ...sessionList, byId: Object.fromEntries(Object.entries(sessionList.byId).map(([id, row]) => [id, { ...row, retainedBy: { mainView: ids.includes(id) ? 1 : 0 } }])) }; sessionsList.set(sessionList); }, setTitle(sessionId, title) { sessionList = { ...sessionList, byId: { ...sessionList.byId, [sessionId]: { ...sessionList.byId[sessionId], displayTitle: title } } }; sessionsList.set(sessionList); }, setRunning(id, running) { statuses = new Map(statuses); statuses.set(id, activityRecord(running)); statusObs.set(statuses); }, setProjection(id, catalog) { sessionList = { ...sessionList, projectionsBySession: { ...sessionList.projectionsBySession, [id]: { values: { subagentCatalog: catalog } } } }; sessionsList.set(sessionList); }, setOpenTabs(tabs) { openTabsObs.set(tabs); }, listenerCounts() { return { layout: layoutObs.listenerCount, session: adapterCurrent.listenerCount, main: mainListeners.size, sidebar: sidebarListeners.size, sessions: sessionsList.listenerCount, status: statusObs.listenerCount, shortcuts: shortcutsCatalog.listenerCount, locale: localeObs.listenerCount, openTabs: openTabsObs.listenerCount }; } };
 }
 
-test('native + actions follow available DSH sidebar guides and effective shortcut labels', () => {
-  const native = addNativeServices(createActivityContext());
-  const runtime = createTabWorkspaceRuntime(native.ctx, { storage: createStorage(), graceMs: 1000 });
-  assert.deepEqual(runtime.getSnapshot().nativeActions.map(function (action) { return [action.kind, action.keys, action.aria, action.hasShellMenu]; }), [
-    ['terminal', ['⌃', String.fromCharCode(96)], 'Control+Backquote', true],
-    ['browser', ['⌘', 'T'], 'Meta+T', false]
-  ]);
+function createRuntime(fake, options = {}) {
+  const runtime = createTabWorkspaceRuntime(fake.ctx, { storage: options.storage ?? createStorage(), graceMs: options.graceMs ?? -1, document: options.document === undefined ? null : options.document });
   runtime.start();
-  const before = runtime.getSnapshot().revision;
-  native.setKinds(['terminal']);
-  assert.equal(runtime.getSnapshot().revision, before + 1, 'guide registration change rerenders subscribers');
-  assert.deepEqual(runtime.getSnapshot().nativeActions.map(function (action) { return action.kind; }), ['terminal']);
-  native.setShortcuts([{ id: 'terminal.new', keys: ['Ctrl', '+', String.fromCharCode(96)], aria: 'Control+Backquote' }]);
-  assert.deepEqual(runtime.getSnapshot().nativeActions[0].keys, ['Ctrl', '+', String.fromCharCode(96)], 'effective shortcut changes are reflected');
-  native.setKinds(['terminal', 'browser']);
-  native.setGuides({ browser: [] });
-  assert.deepEqual(runtime.getSnapshot().nativeActions.map(function (action) { return action.kind; }), ['terminal'], 'a kind without the guide new entry is not exposed');
-  runtime.stop();
-  assert.deepEqual(native.nativeListenerCounts(), [0, 0], 'native subscriptions detach on stop');
+  return runtime;
+}
+
+test('startup stays on the current conversation root with no overlay or cross-context tabs', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  const s = rt.getSnapshot();
+  assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.overlayVisible, false); assert.equal(s.active, BASE_TAB);
+  assert.equal(s.children.length, 0); assert.equal(s.rootLabel, 'Session One'); assert.deepEqual(fake.selectCalls, []);
+  assert.equal(rt.isTabRunning(BASE_TAB), false); rt.stop(); rt.stop();
 });
 
-test('openNativeAction creates central terminal/browser main tabs, closes them cleanly and never persists them', () => {
-  const native = addNativeServices(createActivityContext());
-  const storage = createStorage();
-  const runtime = createTabWorkspaceRuntime(native.ctx, { storage, graceMs: 1000 });
-  runtime.start();
-
-  assert.equal(runtime.openNativeAction('browser'), true);
-  let snap = runtime.getSnapshot();
-  const browserId = snap.tabs[1];
-  assert.equal(snap.tabs.length, 2, 'new browser is a main-strip tab alongside Chat');
-  assert.equal(nativeTabKind(browserId), 'browser');
-  assert.equal(snap.active, browserId, 'new browser becomes the active central panel');
-  assert.equal(native.registeredMain.length, 1, 'a dynamic DSH main panel is registered');
-  assert.equal(native.registeredMain[0].options.key, browserId);
-  assert.equal(typeof native.registeredMain[0].component, 'function');
-  assert.equal(native.browserInjectCalls.length, 1);
-  assert.equal(native.browserInjectCalls[0].sessionId, 'main');
-  assert.equal(typeof native.browserInjectCalls[0].actions.replace, 'function', 'browser receives the native store-bound actions');
-  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)), { tabs: [CONVERSATION], active: CONVERSATION }, 'native tabs are not persisted');
-  assert.equal(runtime.hasClosedTab(), false, 'native tabs do not enter reopen history');
-  assert.equal(runtime.getCatalog().panelMetadata.some(function (item) { return item.id === browserId; }), false, 'native tabs are not duplicated in the picker panel list');
-
-  assert.equal(runtime.openNativeAction('terminal', { shellPath: '/bin/bash' }), true);
-  snap = runtime.getSnapshot();
-  const bashId = snap.tabs[2];
-  assert.equal(snap.tabs.length, 3);
-  assert.equal(nativeTabKind(bashId), 'terminal');
-  assert.equal(snap.active, bashId);
-  assert.deepEqual(native.shellCalls[0], { method: 'selectShell', path: '/bin/bash' });
-  assert.equal(native.terminalViews.length, 1);
-  assert.equal(native.terminalViews[0].sessionId, 'main');
-  assert.equal(native.terminalViews[0].key, bashId);
-  assert.equal(native.terminalViews[0].contentId, bashId);
-  assert.equal(native.terminalViews[0].shellPath, '/bin/bash', 'the Shell submenu choice is passed to DSH terminal creation');
-  assert.equal(native.retainCalls[native.retainCalls.length - 1].some(function (tab) { return tab.tabId === bashId; }), true, 'the main terminal is retained alongside any sidebar terminal tabs');
-  assert.equal(native.registeredMain.length, 2);
-
-  native.ctx.layout.selectPanel('alpha');
-  snap = runtime.getSnapshot();
-  assert.equal(snap.active, 'alpha');
-  assert.deepEqual(snap.tabs, [CONVERSATION, browserId, bashId, 'alpha'], 'existing global panels append without discarding native tabs or returning to Chat');
-
-  assert.equal(runtime.openNativeAction('terminal'), true);
-  snap = runtime.getSnapshot();
-  const zshId = snap.tabs[snap.tabs.length - 1];
-  assert.equal(native.terminalViews.length, 2);
-  assert.equal(native.terminalViews[1].shellPath, undefined, 'plain New terminal defers to DSH shell preference');
-  assert.equal(snap.active, zshId);
-
-  runtime.closeTab(zshId);
-  snap = runtime.getSnapshot();
-  assert.deepEqual(snap.tabs, [CONVERSATION, browserId, bashId, 'alpha'], 'closing removes only that native tab');
-  assert.equal(snap.active, 'alpha', 'closing active native tab selects the left neighbour');
-  assert.equal(native.terminalCloses.length, 1);
-  assert.equal(native.terminalCloses[0].key, zshId);
-  assert.equal(native.registeredMain.some(function (entry) { return entry.options.key === zshId; }), false, 'closing disposes its main-slot registration');
-  assert.equal(native.browserMounts.length, 0, 'controller tests do not render bodies; live/jsdom coverage handles mounting');
-  assert.equal(runtime.hasClosedTab(), false, 'closing a native tab does not pollute ordinary reopen history');
-
-  runtime.closeTab(bashId);
-  assert.equal(native.terminalCloses.length, 2);
-  assert.equal(runtime.getSnapshot().active, 'alpha', 'closing inactive native terminal does not alter active global panel');
-  runtime.stop();
-  assert.equal(native.registeredMain.some(function (entry) { return nativeTabKind(entry.options.key) !== null; }), false, 'stop unregisters remaining native main panels');
-  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)), { tabs: [CONVERSATION, 'alpha'], active: 'alpha' }, 'only the persistent tabs are restored after closing native tabs');
+test('left navigation swaps the entire visible layout between a panel context and the conversation root', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  assert.equal(rt.leftNav(panelKey('plugins')), true);
+  let s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:plugins'); assert.equal(s.contextKind, 'panel'); assert.equal(s.contextId, 'plugins');
+  assert.equal(s.overlayVisible, true); assert.equal(s.active, BASE_TAB); assert.equal(s.children.length, 0); assert.equal(s.rootLabel, '插件');
+  assert.equal(fake.activePanelId, 'plugins');
+  rt.leftNav(conversationKey('s1'));
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.overlayVisible, false); assert.equal(fake.activePanelId, null);
+  assert.deepEqual(fake.openRightCalls, []); rt.stop();
 });
 
-test('native tabs are ignored on reload and unavailable kinds still fail closed', () => {
-  const resumed = addNativeServices(createActivityContext({ main: ['alpha'] }));
-  const storage = createStorage({ [STORAGE_KEY]: JSON.stringify({ tabs: [CONVERSATION, 'alpha', 'tabw:terminal:99'], active: 'tabw:terminal:99' }) });
-  const runtime = createTabWorkspaceRuntime(resumed.ctx, { storage, graceMs: 1000 });
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha'], 'native runtime occurrences are never rehydrated from storage');
-  resumed.setKinds(['terminal']);
-  runtime.start();
-  assert.equal(runtime.openNativeAction('browser'), false, 'a kind without a DSH guide cannot create a tab');
-  assert.deepEqual(runtime.getSnapshot().tabs, [CONVERSATION, 'alpha']);
-  assert.equal(resumed.registeredMain.length, 0);
-  runtime.stop();
+test('a + panel child belongs to its context; left menu GitHub opens GitHub own context and switching back restores the child', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins');
+  assert.equal(rt.openPanelChild('plugins'), false);
+  assert.equal(rt.openPanelChild('github'), true);
+  let s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:plugins'); assert.equal(s.active, 'panel:github');
+  assert.deepEqual(s.children.map(c => c.panelId), ['github']); assert.equal(fake.activePanelId, 'github');
+  rt.leftNav('panel:github');
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:github'); assert.equal(s.active, BASE_TAB); assert.equal(s.children.length, 0); assert.equal(fake.activePanelId, 'github');
+  rt.leftNav('panel:plugins');
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:plugins'); assert.equal(s.active, 'panel:github'); assert.equal(s.children.length, 1); assert.equal(fake.activePanelId, 'github');
+  rt.leftNav('panel:plugins');
+  s = rt.getSnapshot(); assert.equal(s.active, BASE_TAB); assert.equal(s.children.length, 1); assert.equal(fake.activePanelId, 'plugins');
+  rt.leftNav('panel:plugins');
+  s = rt.getSnapshot(); assert.equal(s.active, BASE_TAB); assert.equal(fake.activePanelId, 'plugins');
+  rt.stop();
 });
 
-test('loadNativeShells forwards the active session and abort signal to DSH', async () => {
-  const native = addNativeServices(createActivityContext());
-  const runtime = createTabWorkspaceRuntime(native.ctx, { storage: createStorage(), graceMs: 1000 });
-  runtime.start();
-  const controller = new AbortController();
-  const result = await runtime.loadNativeShells(controller.signal);
-  assert.deepEqual(result, {
-    shells: [{ name: 'zsh', path: '/bin/zsh' }, { name: 'bash', path: '/bin/bash' }], selectedShell: '/bin/zsh'
-  });
-  assert.equal(native.shellCalls[0].method, 'launchShells');
-  assert.equal(native.shellCalls[0].sessionId, 'main');
-  assert.equal(native.shellCalls[0].signal, controller.signal);
-  runtime.stop();
+test('panel children are deduplicated inside one context and activated when added again', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins'); assert.equal(rt.openPanelChild('alpha'), true); assert.equal(rt.openPanelChild('beta'), true);
+  assert.equal(rt.getSnapshot().children.length, 2);
+  assert.equal(rt.chooseTab('panel:alpha'), true); assert.equal(rt.getSnapshot().active, 'panel:alpha'); assert.equal(fake.activePanelId, 'alpha');
+  assert.equal(rt.openPanelChild('alpha'), true);
+  assert.deepEqual(rt.getSnapshot().children.map(c => c.panelId), ['alpha', 'beta']); assert.equal(rt.getSnapshot().active, 'panel:alpha');
+  rt.stop();
+});
+
+test('conversation contexts are isolated per session and restore their own child and active tab', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  assert.equal(rt.openPanelChild('github'), true);
+  let s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.active, 'panel:github'); assert.equal(fake.activePanelId, 'github');
+  rt.leftNav('conversation:s2');
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s2'); assert.equal(s.active, BASE_TAB); assert.equal(s.children.length, 0);
+  assert.equal(fake.currentSession, 's2'); assert.equal(fake.activePanelId, null);
+  assert.equal(rt.openPanelChild('beta'), true);
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s2'); assert.equal(s.active, 'panel:beta'); assert.equal(s.children.length, 1);
+  rt.leftNav('conversation:s1');
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.active, 'panel:github'); assert.deepEqual(s.children.map(c => c.panelId), ['github']);
+  assert.equal(fake.currentSession, 's1'); assert.equal(fake.activePanelId, 'github');
+  rt.stop();
+});
+
+test('choosing the base anchor returns to the conversation root; panel base selected within its context', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.openPanelChild('alpha'); rt.chooseTab(BASE_TAB);
+  let s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.active, BASE_TAB); assert.equal(s.overlayVisible, false); assert.equal(fake.activePanelId, null);
+  assert.equal(rt.chooseTab(BASE_TAB), true); assert.equal(rt.getSnapshot().active, BASE_TAB); assert.deepEqual(rt.getSnapshot().children.map(c => c.panelId), ['alpha']);
+  rt.leftNav('panel:plugins'); rt.openPanelChild('beta'); rt.chooseTab(BASE_TAB);
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:plugins'); assert.equal(s.active, BASE_TAB); assert.equal(fake.activePanelId, 'plugins'); assert.deepEqual(s.children.map(c => c.panelId), ['beta']);
+  assert.equal(rt.chooseTab('panel:missing'), false);
+  rt.stop();
+});
+
+test('closing children stays in the current context and follows right, left, then root', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins'); rt.leftNav('conversation:s1'); rt.openPanelChild('beta'); rt.leftNav('panel:plugins');
+  for (const id of ['alpha', 'beta', 'github']) assert.equal(rt.openPanelChild(id), true);
+  assert.equal(rt.closeTab(BASE_TAB), false); assert.equal(rt.getSnapshot().children.length, 3);
+  assert.equal(rt.chooseTab('panel:alpha'), true);
+  assert.equal(rt.closeTab('panel:alpha'), true);
+  let s = rt.getSnapshot(); assert.equal(s.active, 'panel:beta'); assert.equal(fake.activePanelId, 'beta'); assert.deepEqual(s.children.map(c => c.panelId), ['beta', 'github']);
+  assert.equal(rt.closeOtherTabs('panel:beta'), true);
+  s = rt.getSnapshot(); assert.equal(s.active, 'panel:beta'); assert.deepEqual(s.children.map(c => c.panelId), ['beta']); assert.equal(fake.activePanelId, 'beta');
+  assert.equal(rt.reopenClosedTab(), true);
+  s = rt.getSnapshot(); assert.equal(s.active, 'panel:github'); assert.deepEqual(s.children.map(c => c.panelId), ['beta', 'github']);
+  assert.equal(rt.closeRightTabs('panel:beta'), true);
+  s = rt.getSnapshot(); assert.equal(s.active, 'panel:beta'); assert.deepEqual(s.children.map(c => c.panelId), ['beta']);
+  assert.equal(rt.closeTab('panel:beta'), true);
+  s = rt.getSnapshot(); assert.equal(s.active, BASE_TAB); assert.equal(s.children.length, 0); assert.equal(fake.activePanelId, 'plugins');
+  assert.equal(rt.hasClosedTab(), true); rt.leftNav('conversation:s1');
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.deepEqual(s.children.map(c => c.panelId), ['beta']); assert.equal(rt.hasClosedTab(), false);
+  rt.leftNav('panel:plugins'); assert.equal(rt.reopenClosedTab(), true); assert.deepEqual(rt.getSnapshot().children.map(c => c.panelId), ['beta']);
+  rt.stop();
+});
+
+test('closing an inactive child leaves active and host selection unchanged', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins'); rt.openPanelChild('alpha'); rt.openPanelChild('beta'); rt.chooseTab('panel:alpha');
+  const before = fake.selectCalls.length;
+  assert.equal(rt.closeTab('panel:beta'), true);
+  assert.equal(rt.getSnapshot().active, 'panel:alpha'); assert.equal(fake.activePanelId, 'alpha'); assert.equal(fake.selectCalls.length, before);
+  rt.stop();
+});
+
+test('reorder stays within children, persists order and leaves active unchanged', () => {
+  const storage = createStorage(); const fake = createFakeContext(); const rt = createRuntime(fake, { storage });
+  rt.leftNav('panel:plugins'); rt.openPanelChild('alpha'); rt.openPanelChild('beta'); rt.openPanelChild('github'); rt.chooseTab('panel:alpha');
+  assert.equal(rt.reorderTab('panel:github', 'panel:beta', false), true);
+  assert.deepEqual(rt.getSnapshot().children.map(c => c.panelId), ['alpha', 'github', 'beta']); assert.equal(rt.getSnapshot().active, 'panel:alpha');
+  assert.equal(rt.reorderTab('panel:github', BASE_TAB, false), true);
+  assert.deepEqual(rt.getSnapshot().children.map(c => c.panelId), ['github', 'alpha', 'beta']);
+  assert.equal(rt.reorderTab(BASE_TAB, 'panel:alpha', false), false); assert.equal(rt.reorderTab('panel:github', 'panel:missing', true), false);
+  assert.deepEqual(JSON.parse(storage.read(STORAGE_KEY)).contexts['panel:plugins'].tabs.map(t => t.panelId), ['github', 'alpha', 'beta']);
+  rt.stop();
+});
+
+test('each context persists independently under the new schema and never rewrites the legacy key', () => {
+  const legacyText = JSON.stringify({ tabs: ['conversation', 'plugins'], active: 'plugins' });
+  const storage = createStorage({ [LEGACY_STORAGE_KEY]: legacyText }); const fake = createFakeContext(); const rt = createRuntime(fake, { storage });
+  rt.leftNav('panel:plugins'); rt.openPanelChild('github'); rt.leftNav('conversation:s1'); rt.openPanelChild('beta');
+  const saved = JSON.parse(storage.read(STORAGE_KEY));
+  assert.equal(saved.schema, 1); assert.equal(saved.lastContext, 'conversation:s1');
+  assert.deepEqual(saved.contexts['panel:plugins'], { tabs: [{ id: 'panel:github', kind: 'panel', panelId: 'github' }], active: 'panel:github' });
+  assert.deepEqual(saved.contexts['conversation:s1'], { tabs: [{ id: 'panel:beta', kind: 'panel', panelId: 'beta' }], active: 'panel:beta' });
+  assert.equal(storage.read(LEGACY_STORAGE_KEY), legacyText); assert.equal(storage.read(STORAGE_KEY).includes('displayTitle'), false);
+  rt.stop(); const fake2 = createFakeContext(); const rt2 = createRuntime(fake2, { storage });
+  let s = rt2.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.active, 'panel:beta'); assert.equal(fake2.activePanelId, 'beta');
+  rt2.leftNav('panel:plugins'); s = rt2.getSnapshot(); assert.equal(s.active, 'panel:github'); assert.equal(fake2.activePanelId, 'github');
+  assert.equal(storage.read(LEGACY_STORAGE_KEY), legacyText); rt2.stop();
+});
+
+test('legacy global layout is ignored, and corrupted/future state falls back safely without touching legacy data', () => {
+  const legacyText = JSON.stringify({ tabs: ['conversation', 'plugins', 'github'], active: 'github' });
+  for (const broken of ['not-json', JSON.stringify({ schema: 9, contexts: { 'panel:plugins': {} } }), JSON.stringify({ schema: 1, contexts: [] })]) {
+    const storage = createStorage({ [LEGACY_STORAGE_KEY]: legacyText, [STORAGE_KEY]: broken }); const fake = createFakeContext(); const rt = createRuntime(fake, { storage });
+    let s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.active, BASE_TAB); assert.equal(s.children.length, 0);
+    assert.equal(storage.read(STORAGE_KEY), broken); assert.equal(storage.read(LEGACY_STORAGE_KEY), legacyText);
+    rt.leftNav('panel:plugins'); assert.equal(JSON.parse(storage.read(STORAGE_KEY)).schema, 1); assert.equal(storage.read(LEGACY_STORAGE_KEY), legacyText); rt.stop();
+  }
+  let calls = 0; const badStorage = { getItem() { return '{}'; }, setItem() { calls += 1; throw new Error('quota'); } };
+  const fake = createFakeContext(); const rt = createRuntime(fake, { storage: badStorage }); rt.leftNav('panel:plugins'); rt.openPanelChild('github'); assert.equal(rt.getSnapshot().active, 'panel:github'); assert.ok(calls > 0); rt.stop();
+});
+
+test('removing a main panel prunes only that child after grace and selects the panel root when active disappeared', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins'); rt.openPanelChild('alpha'); rt.openPanelChild('beta'); assert.equal(fake.activePanelId, 'beta');
+  fake.removeMain('beta');
+  const s = rt.getSnapshot(); assert.deepEqual(s.children.map(c => c.panelId), ['alpha']); assert.equal(s.active, BASE_TAB); assert.equal(fake.activePanelId, 'plugins');
+  rt.leftNav('panel:github'); rt.openPanelChild('alpha'); fake.removeMain('alpha');
+  assert.equal(rt.getSnapshot().activeContextKey, 'panel:github'); assert.equal(rt.getSnapshot().active, BASE_TAB); assert.equal(rt.getSnapshot().children.length, 0);
+  rt.stop();
+});
+
+test('external host navigation switches context, while a host change to a child of the current context activates that child', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  assert.equal(rt.openPanelChild('github'), true); assert.equal(rt.openPanelChild('alpha'), true); rt.chooseTab('panel:github');
+  fake.layoutObs.set({ activePanelId: 'alpha' });
+  let s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s1'); assert.equal(s.active, 'panel:alpha');
+  fake.layoutObs.set({ activePanelId: 'beta' });
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:beta'); assert.equal(s.active, BASE_TAB); assert.equal(fake.activePanelId, 'beta');
+  fake.adapterCurrent.set({ key: 's2' }); fake.layoutObs.set({ activePanelId: null });
+  s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'conversation:s2'); assert.equal(fake.currentSession, 's2');
+  rt.stop();
+});
+
+test('native terminal and browser additions become context children, stay alive across switches and are released on close', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins');
+  assert.equal(rt.openNativeAction('terminal'), true);
+  let s = rt.getSnapshot(); const terminalId = s.children[0].id; assert.match(terminalId, /^tabw:terminal:/); assert.equal(s.children[0].kind, 'terminal'); assert.equal(s.active, terminalId);
+  assert.equal(fake.activePanelId, terminalId); assert.equal(fake.dynamicMain.length, 1); assert.equal(fake.terminals.created.length, 1);
+  assert.equal(fake.terminals.created[0].sessionId, 's1'); assert.equal(fake.terminals.closed.length, 0); assert.equal(fake.terminals.retainTabs, fake.terminals.retainTabs);
+  assert.ok(fake.terminals.retainCalls.some(tabs => tabs.some(tab => tab.tabId === terminalId)));
+  const retainRef = fake.terminals.retainTabs;
+  assert.equal(rt.openNativeAction('browser'), true);
+  s = rt.getSnapshot(); const browserId = s.children[1].id; assert.match(browserId, /^tabw:browser:/); assert.equal(s.active, browserId); assert.equal(fake.activePanelId, browserId);
+  rt.leftNav('panel:github'); s = rt.getSnapshot(); assert.equal(s.activeContextKey, 'panel:github'); assert.equal(s.children.length, 0); assert.equal(fake.terminals.closed.length, 0); assert.equal(fake.dynamicMain.length, 2);
+  rt.leftNav('panel:plugins'); s = rt.getSnapshot(); assert.equal(s.active, browserId); assert.equal(s.children.length, 2); assert.equal(fake.terminals.closed.length, 0); assert.equal(fake.activePanelId, browserId);
+  assert.equal(rt.closeTab(browserId), true);
+  assert.equal(rt.getSnapshot().children.some(c => c.id === browserId), false);
+  assert.equal(rt.closeTab(terminalId), true);
+  s = rt.getSnapshot(); assert.equal(s.children.length, 0); assert.equal(s.active, BASE_TAB); assert.equal(fake.activePanelId, 'plugins');
+  assert.equal(fake.terminals.closed.length, 1); assert.equal(fake.dynamicMain.length, 0); assert.equal(fake.terminals.retainTabs, retainRef);
+  rt.stop();
+});
+
+test('native children are live-only and never enter persistence or the closed/reopen stack', () => {
+  const storage = createStorage(); const fake = createFakeContext(); const rt = createRuntime(fake, { storage });
+  rt.leftNav('panel:plugins'); rt.openPanelChild('alpha'); rt.openNativeAction('terminal'); rt.openNativeAction('browser');
+  const raw = storage.read(STORAGE_KEY); assert.equal(raw.includes('tabw:'), false); assert.equal(JSON.parse(raw).contexts['panel:plugins'].active, 'base');
+  const s1 = rt.getSnapshot(); const terminalId = s1.children.find(c => c.kind === 'terminal').id; rt.closeTab(terminalId);
+  assert.equal(rt.hasClosedTab(), false); assert.equal(rt.reopenClosedTab(), false);
+  assert.equal(rt.chooseTab('panel:alpha'), true);
+  rt.stop(); const fake2 = createFakeContext(); const rt2 = createRuntime(fake2, { storage });
+  rt2.leftNav('panel:plugins'); const s2 = rt2.getSnapshot(); assert.deepEqual(s2.children.map(c => c.kind), ['panel']); assert.equal(s2.active, 'panel:alpha'); assert.equal(fake2.terminals.created.length, 0);
+  rt2.stop();
+});
+
+test('native actions respect guides and unavailable services without breaking the bar', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins'); assert.equal(rt.getSnapshot().nativeActions.length, 2);
+  fake.guides = { terminal: false, browser: false }; fake.sidebarTypesObs.set({});
+  assert.equal(rt.getSnapshot().nativeActions.length, 0); assert.equal(rt.openNativeAction('terminal'), false);
+  fake.guides = { terminal: true, browser: true }; fake.sidebarTypesObs.set({}); assert.equal(rt.getSnapshot().nativeActions.length, 2);
+  fake.terminals.launchShells = null; fake.sidebarTypesObs.set({}); assert.equal(rt.getSnapshot().nativeActions.some(a => a.kind === 'terminal' && a.hasShellMenu), false); rt.openPanelChild('beta'); assert.equal(rt.getSnapshot().active, 'panel:beta');
+  rt.stop();
+});
+
+test('capacity is enforced without evicting existing children or closing native content', () => {
+  const ids = ['plugins'].concat(Array.from({ length: MAX_CHILDREN + 3 }, (_, i) => 'p' + i));
+  const fake = createFakeContext({ main: ids, sidebar: ids.map((id, i) => ({ id, label: id, order: i })) });
+  const rt = createRuntime(fake); rt.leftNav('panel:plugins');
+  for (let i = 0; i < MAX_CHILDREN; i += 1) assert.equal(rt.openPanelChild('p' + i), true);
+  assert.equal(rt.getSnapshot().children.length, MAX_CHILDREN);
+  assert.equal(rt.openPanelChild('p' + (MAX_CHILDREN + 1)), false);
+  assert.equal(rt.getSnapshot().children.length, MAX_CHILDREN);
+  assert.equal(rt.openNativeAction('terminal'), false);
+  assert.equal(rt.closeTab('panel:p0'), true); assert.equal(rt.openPanelChild('p' + (MAX_CHILDREN + 1)), true);
+  rt.stop();
+});
+
+test('running indicator is derived only for the current conversation root and follows status changes', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  assert.equal(rt.isTabRunning(BASE_TAB), false);
+  fake.setRunning('s1', true); assert.equal(rt.isTabRunning(BASE_TAB), true);
+  fake.setRunning('s1', false); fake.setRunning('s2', true); fake.setProjection('s1', [{ id: 's2' }]);
+  assert.equal(rt.isTabRunning(BASE_TAB), true);
+  rt.leftNav('panel:plugins'); assert.equal(rt.isTabRunning(BASE_TAB), false);
+  rt.leftNav('conversation:s1'); fake.setRunning('s2', false); assert.equal(rt.isTabRunning(BASE_TAB), false);
+  rt.stop();
+});
+
+test('stop releases listeners, dynamic slots and native terminals; calls after stop are inert', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins'); rt.openNativeAction('terminal'); const child = rt.getSnapshot().children[0].id;
+  const countsBefore = fake.listenerCounts(); assert.ok(countsBefore.openTabs > 0); assert.equal(fake.dynamicMain.length, 1);
+  rt.stop(); const counts = fake.listenerCounts();
+  for (const [name, count] of Object.entries(counts)) assert.equal(count, 0, name + ' listener still attached');
+  assert.equal(fake.dynamicMain.length, 0); assert.ok(fake.terminals.closed.length >= 1);
+  assert.equal(rt.closeTab(child), false); assert.equal(rt.openPanelChild('alpha'), false); assert.equal(rt.leftNav('panel:github'), false);
+  rt.stop();
+});
+
+test('the global native-tab cap blocks new terminals but never evicts or closes existing ones', () => {
+  const fake = createFakeContext(); const rt = createRuntime(fake);
+  rt.leftNav('panel:plugins');
+  const ids = [];
+  for (let i = 0; i < 6; i += 1) { assert.equal(rt.openNativeAction('terminal'), true); ids.push(rt.getSnapshot().active); }
+  assert.equal(rt.getSnapshot().liveNativeCount, 6); assert.equal(rt.openNativeAction('terminal'), false); assert.equal(rt.openNativeAction('browser'), false);
+  assert.equal(fake.terminals.closed.length, 0); assert.equal(rt.getSnapshot().children.length, 6); assert.equal(fake.dynamicMain.length, 6);
+  assert.equal(rt.closeTab(ids[5]), true); assert.equal(rt.getSnapshot().liveNativeCount, 5); assert.equal(fake.terminals.closed.length, 1);
+  assert.equal(rt.openNativeAction('terminal'), true); assert.equal(rt.getSnapshot().liveNativeCount, 6);
+  rt.stop();
 });

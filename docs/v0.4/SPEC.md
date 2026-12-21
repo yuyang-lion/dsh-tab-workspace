@@ -2,13 +2,15 @@
 
 | 项目 | 内容 |
 |---|---|
-| 规范状态 | 规划契约，**未实现**；目标版本 v0.4.0（草案，2026-12-21） |
+| 规范状态 | **开发候选版已实现并提交源码仓库**；目标版本 v0.4.0，未发布（2026-12-22） |
 | 产品背景 | [PRD.md](PRD.md) · [README 中的默认决定 D-01…D-05](README.md) |
 | 视觉来源 | [Figma · 06 提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189) 的最终反馈版（原生会话头部仅加 `+`、次级导航移除「对话」） |
 | 当前基线 | npm v0.3.0 + 未发布的中间原生标签实现；不满足本 SPEC，需按开发计划改造 |
 | 验证 | [TEST-PLAN.md](TEST-PLAN.md) · [RISK-ASSESSMENT.md](RISK-ASSESSMENT.md) |
 
 **规范用词**：MUST = 发布硬要求；SHOULD = 除非有记录的原因，否则必须；MAY = 可选。
+
+> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。当前实现已覆盖核心上下文模型、独立存储、header slot 与 scoped `+`，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。产品原型快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交接图标](../assets/obsidian-gold-handoff-icon-preview.png)。
 
 ## 1. 范围与不变式
 

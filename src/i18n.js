@@ -1,13 +1,13 @@
-/** Locale namespace and dictionaries for the tab workspace UI. */
+/** Locale namespace and dictionaries for the context tab workspace UI. */
 export const NS = 'tabWorkspace';
 
 export const zh = {
   conversation: '对话',
   tabsLabel: '内容区标签页',
-  newTab: '打开新标签页',
-  pickerHeading: '打开新标签页',
-  pickerHint: '选择一个左侧菜单面板',
-  pickerHintWithNative: '左侧面板，或新建终端与浏览器',
+  newTab: '新建标签页',
+  pickerHeading: '添加到当前上下文',
+  pickerHint: '选择要添加到当前上下文的内容',
+  pickerHintWithNative: '创建终端、浏览器，或添加面板到当前上下文',
   nativeGroup: '新建内容',
   newTerminal: '新建终端',
   newBrowser: '新建浏览器',
@@ -26,16 +26,18 @@ export const zh = {
   closeRight: '关闭右侧标签页',
   reopenClosed: '重新打开关闭的标签页',
   running: '进行中',
-  tabMenuLabel: '标签页操作'
+  tabMenuLabel: '标签页操作',
+  limitReached: '当前上下文标签已达上限，请先关闭一个',
+  nativeLimitReached: '原生标签数量已达上限，请先关闭一个终端或浏览器'
 };
 
 export const en = {
   conversation: 'Chat',
   tabsLabel: 'Content tabs',
-  newTab: 'Open a new tab',
-  pickerHeading: 'Open a new tab',
-  pickerHint: 'Choose a left-sidebar panel',
-  pickerHintWithNative: 'Choose a left panel, or start a terminal or browser',
+  newTab: 'New tab',
+  pickerHeading: 'Add to this context',
+  pickerHint: 'Choose what to add to the current context',
+  pickerHintWithNative: 'Create a terminal or browser, or add a panel to this context',
   nativeGroup: 'New content',
   newTerminal: 'New terminal',
   newBrowser: 'New browser',
@@ -54,5 +56,7 @@ export const en = {
   closeRight: 'Close tabs to the right',
   reopenClosed: 'Reopen closed tab',
   running: 'Running',
-  tabMenuLabel: 'Tab actions'
+  tabMenuLabel: 'Tab actions',
+  limitReached: 'This context has reached its tab limit. Close one first.',
+  nativeLimitReached: 'The native tab limit is reached. Close a terminal or browser first.'
 };

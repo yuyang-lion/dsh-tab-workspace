@@ -11,10 +11,12 @@
 
 DSH normally swaps one global panel into the main content area at a time. Tab Workspace adds a compact tab strip above that area: click several left-sidebar menus and each becomes a tab you can return to, close, or add from a `+` picker.
 
+> **v0.4.0 development candidate (2026-12-22):** this branch implements **context-scoped tabs** for each left-sidebar menu and conversation, scoped `+` children, and integration with DSH's native conversation header action slot. It is committed to source control but **not published or released**; npm **0.3.0** remains `latest`, and the legacy feature descriptions below describe the published global-tab behavior. See [v0.4 implementation notes](docs/v0.4/IMPLEMENTATION-NOTES.md) for scope, local evidence and remaining release gaps.
+
 ## Status
 
 - **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
-- **Unreleased after v0.3.0** — the `+` menu adds DSH-native **New terminal** and **New browser** actions that open actual terminal and browser tabs in the central tab strip, with effective shortcut hints and a Shell submenu. 60 automated tests and an isolated DSH Web 0.3.0-rc.4 Chromium smoke pass; this is not yet published to npm.
+- **v0.4.0 development candidate** (December 2026) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. **54/54** automated tests pass. Source, docs and design prototypes are committed here, but the npm package has **not** been bumped or published, and several Desktop/upgrade checks remain open.
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests), is published on npm as `latest` with SLSA provenance, and was installed by exact version in a fresh isolated DSH Web profile where the tab bar loaded in Chromium. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace` (current `latest`: 0.3.0). You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -30,6 +32,18 @@ The product design is public in Figma (view access). The file has six pages: **C
 [Open the revised + actions proposal](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)
 
 [![DSH Tab Workspace interaction and states board](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+### v0.4 context-scoped tabs prototype
+
+The latest product prototype changes tab ownership from one global strip to **one strip per left-sidebar context**. Switching a left menu or conversation replaces the visible strip; switching back restores that context's children and last active tab. The conversation header keeps DSH's native title, PTC controls and secondary navigation, with only the new `+` action added.
+
+[![Context-scoped tabs prototype overview](docs/assets/context-scoped-tabs-overview.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
+
+[![Context-scoped tabs interaction states](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
+
+The matching icon study replaces the robot/hand-off glyph with an approved two-arrow exchange icon across default, hover, pressed and completed states, including the small 16–18 px button variants.
+
+[![Obsidian gold handoff icon preview](docs/assets/obsidian-gold-handoff-icon-preview.png)](docs/assets/obsidian-gold-handoff-icon-preview.png)
 
 The why and what live in the [PRD](docs/PRD.md); state machines, storage limits, keyboard/focus contracts, visual values, acceptance criteria and known design-to-implementation deltas live in the [SPEC](docs/SPEC.md).
 

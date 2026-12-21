@@ -11,10 +11,12 @@
 
 DSH 原先一次只在主内容区显示一个全局面板。本插件在主内容区顶部加一条 36px 的标签栏：点击左侧多个全局菜单，每个菜单都会成为一个标签，可随时切回、关闭，也可以通过 **+** 选择新建。
 
+> **v0.4.0 开发候选版（2026-12-22）：** 当前分支实现的是**按左侧上下文分组的标签**：每个左侧菜单或会话拥有自己的根标签与 `+` 子标签，并使用 DSH 原生会话头部 action slot。代码、文档与原型已提交到源码仓库，但**未发布到 npm**；npm **0.3.0** 仍是 `latest`，下文旧功能描述对应已发布的全局标签行为。范围、本地证据与未完成门槛见 [v0.4 实现记录](docs/v0.4/IMPLEMENTATION-NOTES.md)。
+
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- **v0.3.0 之后未发布**：`+` 菜单新增 DSH 原生的**新建终端**、**新建浏览器**动作，在中间内容区打开真正的终端/浏览器标签，带当前有效快捷键提示与 Shell 选单。60 项自动化测试及隔离 DSH Web 0.3.0-rc.4 Chromium 实测通过；尚未再次发布到 npm。
+- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。**54/54** 自动化测试通过。代码、文档与原型已提交到仓库，但 npm 包尚未升版或发布，部分 Desktop 与升级矩阵验证仍待完成。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -30,6 +32,18 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 [打开经反馈修订的「+ 新建终端与浏览器」提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)
 
 [![DSH 多标签工作区交互与状态设计稿](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+### v0.4 上下文标签产品原型
+
+最新产品原型把标签归属从一条全局标签栏改为**每个左侧上下文拥有自己的标签栏**：切换左侧菜单或会话时整组标签替换，切回时恢复该上下文的子标签与上次活动项。会话页保留 DSH 原生标题、PTC 控件和次级导航，只新增 `+` 操作。
+
+[![上下文标签原型总览](docs/assets/context-scoped-tabs-overview.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
+
+[![上下文标签交互状态](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
+
+配套图标方案把机器人交接图形替换为已批准的双箭头交换图标，覆盖默认、悬停、按下和已交接四种状态，以及 16–18 px 小按钮变体。
+
+[![曜石黑金交接图标预览](docs/assets/obsidian-gold-handoff-icon-preview.png)](docs/assets/obsidian-gold-handoff-icon-preview.png)
 
 为什么做、做什么见 [产品需求文档 PRD](docs/PRD.md)；状态机、存储上限、键盘/焦点契约、视觉参数、验收标准及已知设计与实现差异见 [功能与交互规范 SPEC](docs/SPEC.md)。
 

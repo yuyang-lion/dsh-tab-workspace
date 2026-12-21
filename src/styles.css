@@ -243,3 +243,29 @@
   .dsh-tabw-tab { transition: none; }
   .dsh-tabw-spinner { animation: none; }
 }
+
+/* v0.4: the conversation view tab row is DSH native; its first item is always the built-in
+   Chat view (fixed view id "chat"). The context title above already represents Chat, so
+   hide only that duplicate secondary entry while keeping the remaining DSH views intact. */
+[data-conversation-tabs] > [role='tab']:first-child { display: none !important; }
+
+/* Context children and the single new + control live in the native session header actions row. */
+.dsh-tabw-headerGroup { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; -webkit-app-region: no-drag; }
+.dsh-tabw-headerTabs { display: flex; align-items: center; gap: 2px; min-width: 0; max-width: min(34vw, 360px); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.dsh-tabw-headerTabs::-webkit-scrollbar { display: none; }
+.dsh-tabw-headerTab { height: 24px; min-width: 0; max-width: 150px; padding: 0 2px 0 8px; gap: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; }
+.dsh-tabw-headerTab:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.10)); color: var(--dsw-alias-label-primary); }
+.dsh-tabw-headerTab .dsh-tabw-select { gap: 5px; font-size: 12px; }
+.dsh-tabw-headerTab .dsh-tabw-close { width: 18px; height: 18px; }
+.dsh-tabw-headerActions { margin-left: 2px; }
+.dsh-tabw-headerAdd { width: 24px; height: 24px; border-radius: 6px; }
+.dsh-tabw-headerGroup .dsh-tabw-picker { top: calc(100% + 6px); right: 0; left: auto; text-align: left; }
+.dsh-tabw-menuItem[aria-disabled='true'], .dsh-tabw-shellToggle[aria-disabled='true'] { opacity: 0.45; }
+.dsh-tabw-menuLimit { margin: 4px 8px 6px; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
+
+/* Logical left-context highlight when + shows a global-panel child from another context.
+   DSH paints the row matching activePanelId; these plugin-prefixed markers keep the row
+   belonging to the active context selected, without masking hover/focus feedback. */
+[data-dsh-tabw-logical-root='true'] { background-color: var(--dsw-alias-interactive-bg-hover) !important; }
+[data-dsh-tabw-logical-inactive='true']:not(:hover):not(:has(:focus-visible)) { background-color: transparent !important; }
+[data-dsh-tabw-logical-inactive='true']:hover, [data-dsh-tabw-logical-inactive='true']:has(:focus-visible) { background-color: var(--dsw-alias-interactive-bg-hover) !important; }

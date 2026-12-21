@@ -128,10 +128,11 @@ export function createNativeTabsHost(ctx, options) {
   const records = new Map();
   let nextId = 0;
   let disposed = false;
-  let retentionPatched = false;
-  let originalRetain = null;
+  let retentionInstalled = false;
   let retainedSidebarTabs = [];
   let terminalsService = null;
+  let retentionUnsubscribe = noopSubscribe;
+  let retentionQueued = false;
 
   function themeSource() {
     const theme = service(ctx, 'theme');
@@ -168,34 +169,50 @@ export function createNativeTabsHost(ctx, options) {
   }
 
   function refreshTerminalRetention() {
-    if (!retentionPatched || !terminalsService) return;
-    try { terminalsService.retainTabs(retainedSidebarTabs); } catch (error) {}
+    if (!retentionInstalled || !terminalsService) return;
+    retainedSidebarTabs = retainedTerminalTabs();
+    try { terminalsService.retainTabs(retentionUnion(retainedSidebarTabs)); } catch (error) {}
+  }
+
+  // The built-in sidebar terminal plugin also calls retainTabs on every sidebar
+  // tab change. Reapply our union in a microtask as well, without replacing host
+  // methods: whichever subscriber runs last settles on the correct union.
+  function queueRetentionRefresh() {
+    if (retentionQueued || disposed) return;
+    retentionQueued = true;
+    const run = function () { retentionQueued = false; if (!disposed) refreshTerminalRetention(); };
+    if (typeof queueMicrotask === 'function') queueMicrotask(run); else setTimeout(run, 0);
   }
 
   function installTerminalRetention() {
-    if (retentionPatched) return true;
+    if (retentionInstalled) return true;
     const terminals = service(ctx, 'webTerminals');
     if (!terminals || typeof terminals.retainTabs !== 'function') return false;
-    const original = terminals.retainTabs;
     retainedSidebarTabs = retainedTerminalTabs();
-    const self = terminals;
-    const wrapper = function (tabs) {
-      retainedSidebarTabs = Array.isArray(tabs) ? tabs.slice() : [];
-      return original.call(self, retentionUnion(retainedSidebarTabs));
-    };
-    try { terminals.retainTabs = wrapper; } catch (error) { return false; }
-    if (terminals.retainTabs !== wrapper) return false;
-    terminalsService = terminals; originalRetain = original; retentionPatched = true;
-    try { wrapper(retainedSidebarTabs); } catch (error) {}
+    terminalsService = terminals; retentionInstalled = true;
+    const sidebar = service(ctx, 'sidebarRight');
+    const openTabs = sidebar && sidebar.openTabs;
+    if (openTabs && typeof openTabs.subscribe === 'function') {
+      try {
+        retentionUnsubscribe = openTabs.subscribe(function () {
+          retainedSidebarTabs = retainedTerminalTabs();
+          refreshTerminalRetention();
+          queueRetentionRefresh();
+        }) || noopSubscribe;
+      } catch (error) { retentionUnsubscribe = noopSubscribe; }
+    }
+    refreshTerminalRetention();
     return true;
   }
 
   function restoreTerminalRetention() {
-    if (!retentionPatched || !terminalsService) return;
-    retentionPatched = false;
-    try { terminalsService.retainTabs = originalRetain; } catch (error) {}
-    try { originalRetain.call(terminalsService, retainedSidebarTabs); } catch (error) {}
-    originalRetain = null; terminalsService = null;
+    if (!retentionInstalled || !terminalsService) return;
+    retentionInstalled = false;
+    try { retentionUnsubscribe(); } catch (error) {}
+    retentionUnsubscribe = noopSubscribe;
+    const baseline = retainedTerminalTabs();
+    try { terminalsService.retainTabs(baseline); } catch (error) {}
+    terminalsService = null;
   }
 
   function makeTabInfo(record, actions, params) {
@@ -305,13 +322,15 @@ export function createNativeTabsHost(ctx, options) {
   function create(kind, createOptions) {
     if (disposed) return null;
     if (kind !== 'terminal' && kind !== 'browser') return null;
-    const sessionId = typeof options.getSessionId === 'function' ? options.getSessionId() : undefined;
+    createOptions = createOptions || {};
+    const sessionId = (typeof createOptions.sessionId === 'string' && createOptions.sessionId)
+      ? createOptions.sessionId
+      : (typeof options.getSessionId === 'function' ? options.getSessionId() : undefined);
     if (!sessionId) return null;
     const entry = findBodyEntry(ctx, kind);
     if (!entry) return null;
     nextId += 1;
     const id = PREFIXES[kind] + String(nextId);
-    createOptions = createOptions || {};
     if (kind === 'terminal') return createTerminal(id, sessionId, entry, createOptions.shellPath);
     return createBrowser(id, sessionId, entry, createOptions.url);
   }
