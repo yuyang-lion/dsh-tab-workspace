@@ -16,20 +16,20 @@ DSH normally swaps one global panel into the main content area at a time. Tab Wo
 ## Status
 
 - **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
-- **v0.4.0 development candidate** (December 2026) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. **54/54** automated tests pass. Source, docs and design prototypes are committed here, but the npm package has **not** been bumped or published, and several Desktop/upgrade checks remain open.
+- **v0.4.0 development candidate** (December 2026) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. **54/54** automated tests pass. Source, docs and design prototypes are committed here, but the npm package has **not** been bumped or published, and several Desktop/upgrade checks remain open. The later **07 · Hand off to another agent** Figma prototype is design-only and not implemented.
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests), is published on npm as `latest` with SLSA provenance, and was installed by exact version in a fresh isolated DSH Web profile where the tab bar loaded in Chromium. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace` (current `latest`: 0.3.0). You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Product design
 
-The product design is public in Figma (view access). The file has six pages: **Cover & overview**, **Product screens**, **Interaction & states**, **Components & foundations**, **Handoff & accessibility**, and the proposal **05 · 提案 · + 新建终端与浏览器**, revised after user feedback to place native tabs in the central strip. The original five-page snapshot is labelled **v0.2.0 · 2026.12**; behaviour added after that snapshot is recorded in the PRD and SPEC.
+The product design is public in Figma (view access). The file includes the base design pages (cover and overview, product screens, interaction and states, components and foundations, handoff and accessibility) plus the later proposal pages, including **05 · 提案 · + 新建终端与浏览器**, **06 · 提案 · 标签跟随左侧上下文**, and the latest handoff design **07 · 原型 · 交给其他智能体** (v0.1, 2026-12-21). Behaviour added after the original snapshot is recorded in the PRD and SPEC.
 
 [![DSH Tab Workspace product design — cover and overview](assets/figma-design-overview.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1)
 
 [Open the Figma design file](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1) · [Open the Interaction & states page](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
 
-[Open the revised + actions proposal](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)
+[Open the revised + actions proposal](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) · [Open the handoff prototype — 07](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)
 
 [![DSH Tab Workspace interaction and states board](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
 
@@ -41,11 +41,36 @@ The latest product prototype changes tab ownership from one global strip to **on
 
 [![Context-scoped tabs interaction states](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
 
-**Hand off to another agent** is a key workflow in the v0.4 prototype. The blue entry stays in DSH's native conversation header; choosing a target agent moves the active context to that conversation while the source keeps a read-only summary and a return path. The prototype covers default, target selection, in-progress and completed states.
+### Hand off to another agent — v0.4 Figma prototype
 
-[![Blue handoff-to-agent prototype](docs/assets/blue-handoff-prototype.png)](docs/assets/blue-handoff-prototype.png)
+**Hand off to another agent** is the next workflow in the same Figma file: [07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) (v0.1, 2026-12-21). A blue exchange icon on the conversation header opens a dialog that starts the current work in a new, independent agent session while the original conversation stays unchanged. **This is a Figma prototype only**; the handoff runtime has not been implemented in the repository.
 
-The why and what live in the [PRD](docs/PRD.md); state machines, storage limits, keyboard/focus contracts, visual values, acceptance criteria and known design-to-implementation deltas live in the [SPEC](docs/SPEC.md).
+- **07A · Entry** — a blue circular double-arrow icon on the right of the native conversation header; its hover label is “交给其他智能体”.
+- **07B · Default dialog** — the “交给其他智能体” modal shows the source conversation and “只读交接当前工作区与最新进展 · 原会话保持不变”. It offers target agent, context and opening mode, with Cancel / Start session.
+- **07C · Agent picker** — search all agents and models, choose an agent from a provider group (for example DeepSeek V4.1 Flash 1214 or the free channel), set reasoning effort, and optionally enable Fast.
+- **07D · Context** — “最新状态（推荐）” passes the latest instruction, the previous agent’s latest progress report, the current workspace state and the path to the original conversation record. “完整记录” asks the new agent to read the whole conversation before starting. Switching context does not change the original session.
+- **07E · New session** — confirming with “开始会话” adds a new independent agent session to the current workspace (shown as `dsh-tab-workspace`), opens its page, and leaves the original conversation unchanged. The new page starts with “已接手” and a handoff-context card.
+
+<p align="center">
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-647"><img src="docs/assets/handoff-07a-entry.png" width="49%" alt="07A — Blue handoff entry on the conversation header with hover tooltip"></a>
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-691"><img src="docs/assets/handoff-07b-default.png" width="49%" alt="07B — Hand off to another agent dialog, default state"></a>
+  <br><sub><b>07A</b> Entry icon &nbsp;·&nbsp; <b>07B</b> Default dialog</sub>
+</p>
+
+<p align="center">
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-760"><img src="docs/assets/handoff-07c-agent-picker.png" width="49%" alt="07C — Agent picker with provider models, reasoning effort and Fast toggle"></a>
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-854"><img src="docs/assets/handoff-07d-context-options.png" width="49%" alt="07D — Context picker comparing latest-status and full-record modes"></a>
+  <br><sub><b>07C</b> Agent picker &nbsp;·&nbsp; <b>07D</b> Context options</sub>
+</p>
+
+<p align="center">
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-945"><img src="docs/assets/handoff-07e-new-session.png" width="78%" alt="07E — Confirmed handoff opens a new independent agent session with a handoff context card"></a>
+  <br><sub><b>07E</b> Confirmed: new agent, new page, original conversation unchanged</sub>
+</p>
+
+All five images above are exported from the Figma frames (07A–07E) and stored under `docs/assets/`. The product rationale, proposed requirements and acceptance rules are in the [PRD](docs/v0.4/PRD.md) and [SPEC](docs/v0.4/SPEC.md); the Figma page remains the editable source of truth.
+
+For the v0.4 context-scoped design and handoff prototype, read the [v0.4 PRD](docs/v0.4/PRD.md) and [v0.4 SPEC](docs/v0.4/SPEC.md). The earlier published 0.3.0 baseline remains in the [current PRD](docs/PRD.md) and [current SPEC](docs/SPEC.md).
 
 ## Features
 

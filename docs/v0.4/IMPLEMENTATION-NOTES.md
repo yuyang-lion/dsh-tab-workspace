@@ -78,7 +78,8 @@
 - npm 包版本、`engines.dsh`、发布流程未改动；本工作树不构成发布。
 - 2026-12-22：v0.4 PRD/SPEC/README 状态同步为「已实现为开发候选、未发布」，并在根目录 README（中英）与 v0.4 文档索引加入产品原型快照：
   [`docs/assets/context-scoped-tabs-overview.png`](../assets/context-scoped-tabs-overview.png)、
-  [`docs/assets/context-scoped-tabs-interaction-states.png`](../assets/context-scoped-tabs-interaction-states.png)、
-  [`docs/assets/blue-handoff-prototype.png`](../assets/blue-handoff-prototype.png)。
+  [`docs/assets/context-scoped-tabs-interaction-states.png`](../assets/context-scoped-tabs-interaction-states.png)。
+- 2026-12-22（第二轮）：根目录 README、PRD §13 与 SPEC §11 改用 Figma「07 · 原型 · 交给其他智能体」v0.1 的五张真实帧：
+  [`handoff-07a-entry.png`](../assets/handoff-07a-entry.png)、[`handoff-07b-default.png`](../assets/handoff-07b-default.png)、[`handoff-07c-agent-picker.png`](../assets/handoff-07c-agent-picker.png)、[`handoff-07d-context-options.png`](../assets/handoff-07d-context-options.png)、[`handoff-07e-new-session.png`](../assets/handoff-07e-new-session.png)。
 
-2026-12-22 原型修订：用户指出「交给其他智能体」是重要功能，要求不要黑金双箭头方案并统一保持蓝色。新的蓝色原型覆盖会话头部入口、目标选择、进行中、完成态与交互契约；旧的曜石黑金图标快照已从仓库移除。该图是产品方向原型，不代表当前本地源码已经实现跨会话交接运行时。
+原型范围与边界：Figma 页 07 是 07A 当前会话入口 → 07B 默认弹窗 → 07C 选择智能体/推理强度/Fast → 07D 上下文（最新状态/完整记录）→ 07E 确认后当前工作区新增独立智能体会话（原会话不变）。蓝色入口、选中底色与边框依据 Figma 取样写入 SPEC §11.4（入口 `#2E5BC2` on `#EEF3FF`, border `#C6D8FC`, accent `#4C8BF5`）。旧的自绘 `blue-handoff-prototype.png` 与更早的曜石黑金图标快照均移除。**帧内标注 `PROTOTYPE ONLY · NO PRODUCTION CODE CHANGED`；本轮只更新原型图片与文档，没有交付交接运行时。**

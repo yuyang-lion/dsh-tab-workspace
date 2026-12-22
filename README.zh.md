@@ -16,20 +16,20 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。**54/54** 自动化测试通过。代码、文档与原型已提交到仓库，但 npm 包尚未升版或发布，部分 Desktop 与升级矩阵验证仍待完成。
+- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。**54/54** 自动化测试通过。代码、文档与原型已提交到仓库，但 npm 包尚未升版或发布，部分 Desktop 与升级矩阵验证仍待完成。随后新增的 **07 · 交给其他智能体** Figma 原型仅为产品设计，尚未实现。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## 产品设计
 
-产品设计稿已在 Figma 公开可查看。文件包含六页：**封面与总览**、**产品界面**、**交互与状态**、**组件与基础**、**交付与无障碍**，以及按用户反馈修订后的提案页 **05 · 提案 · + 新建终端与浏览器**（原生标签落在中间标签栏）。原五页快照标注为 **v0.2.0 · 2026.12**；快照之后的增量记录在 PRD 和 SPEC 中。
+产品设计稿已在 Figma 公开可查看。文件包含基础设计页（封面与总览、产品界面、交互与状态、组件与基础、交付与无障碍）以及后续提案页，包括 **05 · 提案 · + 新建终端与浏览器**、**06 · 提案 · 标签跟随左侧上下文** 和最新的交接设计 **07 · 原型 · 交给其他智能体**（v0.1，2026.12.21）。原快照之后的增量记录在 PRD 和 SPEC 中。
 
 [![DSH 多标签工作区产品设计 — 封面与总览](assets/figma-design-overview.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1)
 
 [打开 Figma 产品设计稿](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=0-1) · [打开「交互与状态」页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
 
-[打开经反馈修订的「+ 新建终端与浏览器」提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3)
+[打开经反馈修订的「+ 新建终端与浏览器」提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) · [打开「交给其他智能体」原型页 07](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)
 
 [![DSH 多标签工作区交互与状态设计稿](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
 
@@ -41,11 +41,36 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 
 [![上下文标签交互状态](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
 
-**交给其他智能体**是 v0.4 的关键工作流。蓝色入口保留在 DSH 原生会话标题右侧；选择目标智能体后，当前上下文转入目标会话，来源会话保留只读摘要与返回入口。原型覆盖默认、选择目标、进行中和完成四种状态。
+### 交给其他智能体 — v0.4 Figma 原型
 
-[![蓝色交给其他智能体原型](docs/assets/blue-handoff-prototype.png)](docs/assets/blue-handoff-prototype.png)
+**交给其他智能体**是同一份 Figma 文件中的下一项关键工作流：[07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)（v0.1，2026.12.21）。在 DSH 原生会话标题右侧新增的蓝色循环双箭头入口，会打开一个交接弹窗，把当前工作交给**全新的独立智能体会话**，同时保持原会话不变。**目前只有 Figma 产品原型，仓库中尚未实现交接运行时。**
 
-为什么做、做什么见 [产品需求文档 PRD](docs/PRD.md)；状态机、存储上限、键盘/焦点契约、视觉参数、验收标准及已知设计与实现差异见 [功能与交互规范 SPEC](docs/SPEC.md)。
+- **07A · 入口** — 会话标题栏右侧新增蓝色圆形双箭头 icon；悬浮显示名称「交给其他智能体」。
+- **07B · 默认弹窗** — 「交给其他智能体」弹窗注明来源会话，以及「只读交接当前工作区与最新进展 · 原会话保持不变」；包含目标智能体、上下文和打开方式，按钮为「取消 / 开始会话」。
+- **07C · 智能体展开** — 可搜索所有智能体和模型；按提供方分组选择智能体（例如 DeepSeek V4.1 Flash 1214 或免费通道），设置推理强度，并可开启 Fast。
+- **07D · 上下文展开** — 「最新状态（推荐）」只交接最近一条指令、上一个智能体的最新进展汇报、当前工作区状态，以及原会话记录的存放路径；「完整记录」让新智能体先把整个会话历史读一遍再开工。切换上下文不会改变原会话。
+- **07E · 新会话** — 点击「开始会话」后，在当前工作区（示例为 `dsh-tab-workspace`）新增一个独立的智能体会话并打开它的新页面，原会话保持不变。新页面以「已接手」和交接上下文卡片开始。
+
+<p align="center">
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-647"><img src="docs/assets/handoff-07a-entry.png" width="49%" alt="07A — 会话标题栏右侧的蓝色交接入口与悬浮名称"></a>
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-691"><img src="docs/assets/handoff-07b-default.png" width="49%" alt="07B — 交给其他智能体默认弹窗"></a>
+  <br><sub><b>07A</b> 入口 icon &nbsp;·&nbsp; <b>07B</b> 默认弹窗</sub>
+</p>
+
+<p align="center">
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-760"><img src="docs/assets/handoff-07c-agent-picker.png" width="49%" alt="07C — 智能体选择器：模型、推理强度与 Fast 开关"></a>
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-854"><img src="docs/assets/handoff-07d-context-options.png" width="49%" alt="07D — 上下文选择器：最新状态与完整记录"></a>
+  <br><sub><b>07C</b> 智能体展开 &nbsp;·&nbsp; <b>07D</b> 上下文展开</sub>
+</p>
+
+<p align="center">
+  <a href="https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=26-945"><img src="docs/assets/handoff-07e-new-session.png" width="78%" alt="07E — 确认后打开独立的新智能体会话，显示已接手与交接上下文卡片"></a>
+  <br><sub><b>07E</b> 确认后：新智能体、新页面，原会话保持不变</sub>
+</p>
+
+以上五张图均直接导出自 Figma 的 07A–07E 原型帧，保存在 `docs/assets/`。产品理由、拟定需求与验收规则见 [PRD](docs/v0.4/PRD.md) 和 [SPEC](docs/v0.4/SPEC.md)；最新可编辑稿仍以 Figma 页面为准。
+
+v0.4 的上下文标签设计和交接原型见 [v0.4 PRD](docs/v0.4/PRD.md) 与 [v0.4 SPEC](docs/v0.4/SPEC.md)；早期已发布的 0.3.0 基线仍见 [当前 PRD](docs/PRD.md) 与 [当前 SPEC](docs/SPEC.md)。
 
 ## 功能
 

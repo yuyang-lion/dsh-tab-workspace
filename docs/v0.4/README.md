@@ -4,7 +4,7 @@
 |---|---|
 | 文档状态 | **开发候选实现，已提交源码仓库、未发版**（2026-12-22）；npm `latest` 仍是 v0.3.0 |
 | 目标版本 | 下一功能版本 **v0.4.0**（规划名；尚未 bump `package.json`，请勿发布当前工作树） |
-| 设计依据 | [Figma · 06 提案 · 标签跟随左侧上下文](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189) 及用户最终反馈 |
+| 设计依据 | [Figma · 06 提案 · 标签跟随左侧上下文](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（已实现为候选）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)（仅原型，未实现） |
 | 仓库基线 | 规划基线为 `8f92f3c`；2026-12-22 将 v0.4 实现、文档与原型一并提交到当前分支；尚未发布 npm 或 bump 版本 |
 | 文档语言 | 简体中文；需求/规范使用 MUST / SHOULD / MAY |
 
@@ -25,7 +25,7 @@
 
 - [上下文标签原型总览](../assets/context-scoped-tabs-overview.png)：当前左侧上下文的根标签、子标签和 `+`，切走时整组替换。
 - [上下文标签交互状态](../assets/context-scoped-tabs-interaction-states.png)：默认、悬停、按下、已交接等状态与会话头部形态。
-- [交给其他智能体 · 蓝色原型](../assets/blue-handoff-prototype.png)：会话标题右侧蓝色入口、目标智能体选择、交接进行中/完成，以及交互与视觉契约。
+- **交给其他智能体**（[Figma 07 · 原型](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)，2026-12-21，**仅原型、未实现**）：[07A 入口](../assets/handoff-07a-entry.png) · [07B 默认弹窗](../assets/handoff-07b-default.png) · [07C 智能体展开](../assets/handoff-07c-agent-picker.png) · [07D 上下文展开](../assets/handoff-07d-context-options.png) · [07E 确认后新会话](../assets/handoff-07e-new-session.png)。五张图直接导出自 Figma 对应帧；详细需求见 [PRD §13](PRD.md#13-延伸原型交给其他智能体仅原型未实现) 与 [SPEC §11](SPEC.md#11-交给其他智能体原型契约未实现)。
 
 这些图片是 Figma 原型的仓库内快照，便于离线评审；最新可编辑版本仍以文首 Figma 链接为准。
 
