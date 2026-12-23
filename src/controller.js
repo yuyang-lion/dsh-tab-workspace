@@ -853,11 +853,18 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
       if (!layout || layout.children.length === 0) continue;
       let title = '';
       let badge = '';
+      let workspaceLabel = '';
+      let updatedAt = 0;
       if (parsed.kind === 'conversation') {
         const summary = byId[parsed.id];
         if (!summary) continue;
         title = typeof summary.displayTitle === 'string' && summary.displayTitle.trim() ? summary.displayTitle.trim() : parsed.id;
         badge = 'conversation';
+        if (typeof summary.cwd === 'string' && summary.cwd) {
+          const parts = summary.cwd.split(/[\\/]/).filter(Boolean);
+          workspaceLabel = parts.length > 0 ? parts[parts.length - 1] : '';
+        }
+        updatedAt = typeof summary.updatedAt === 'number' && Number.isFinite(summary.updatedAt) ? summary.updatedAt : 0;
       } else {
         const meta = catalog.metadata.get(parsed.id);
         if (!meta) continue;
@@ -886,7 +893,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
             id: child.id, tabId: child.id, kind: 'terminal', label: preview.title || '', running: preview.running === true,
             preview: {
               kind: 'terminal', title: preview.title || '', cwd: preview.cwd || '', running: preview.running === true,
-              lines: terminalPreviewLines(preview.lines || '', { maxLines: 6, maxCols: 120 }),
+              lines: terminalPreviewLines(preview.lines || '', { maxLines: 3, maxCols: 120 }),
             },
           });
         } else {
@@ -902,6 +909,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
       if (items.length === 0) continue;
       contexts.push({
         key: key, kind: parsed.kind, id: parsed.id, title: title, badge: badge,
+        workspaceLabel: workspaceLabel, updatedAt: updatedAt,
         active: state.activeContextKey === key, lastSeen: layout.seen || 0, items: items,
       });
     }

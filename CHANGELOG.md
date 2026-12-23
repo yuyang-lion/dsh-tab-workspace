@@ -14,11 +14,19 @@ The source package version is `0.5.0`. The v0.4 context-tabs and merged-handoff 
 - **UX review polish:** Tab-trapped/focus-restoring return modal with inert background; ledger-status-gated card actions with retry; kept→continue path; already-returned drafts kept in the dialog with explanation; live shortcut-chord hints; source bar anchored to its own header plus ledger failure retry; no-tabs empty copy and filtered count corrections.
 - **Automated coverage:** new pure-logic tests (`tests/v05-logic.test.mjs`), persistent-ledger tests (`tests/handoff-ledger.test.mjs`), host-route tests (`tests/handoff-return-host.test.mjs`) and built-bundle jsdom/React tests for overview, return dialog, return card and explicit Continue/Keep. The candidate now passes **102 automated tests** (run `npm test` for the live count in this working tree).
 
-### Product decisions kept open
+### R1 overview follow-up — confirmed 2026-12-23
 
-- **Return default:** delivery stops at the original session as a delivered summary; the person must click 「让原智能体继续」. This follows the prototype's tentative choice and avoids surprise turns or spend.
-- **Overview ordering:** most recently used context first; running is only a badge, never a sort priority. Search results keep context grouping and recency order.
-- **Multiple returns on one handoff chain:** not enabled in v0.5. Each handoff link accepts one return; an idempotent replay returns the original record and never appends a second message. A future chain/adoption policy is still an open product question.
+- **Dialog footprint:** the overview dialog is now **680×525** (about 30% smaller than the first implementation's 972×752), centered with the R1 warm palette, typography, spacing, icon tile + type pill preview, terminal snapshot colours and footer keycaps restored from Figma 10A/10B. The dialog opens with focus on the dialog itself, not the search input, so the default state matches 09A without an inner input outline or focus ring.
+- **Close affordance:** the top-right Esc pill is replaced by a **28×28 close ×** button (`aria-label` Close overview). The Esc keyboard shortcut and its footer hint remain.
+- **Search state:** clicking the field or pressing ⌘K/CtrlK inside the dialog focuses it with the 09B blue ring; the lead, `Search results` column heading, result summary, blue `Open in its context` button, `Close and keep this page` footer copy and the `Why only N shown?` explainer card now follow 10B/09B. The field hint displays the real in-dialog focus shortcut (`⌘ K` / `Ctrl K`), not the global open shortcut.
+- **Preview metadata:** default previews show the workspace basename and last activity from the existing session summary; search previews use 09B's switch/restore copy. The selected group keeps its blue edge only while searching.
+- **Verification:** 102/102 tests pass; a fresh isolated DSH Web 0.3.0-rc.4 Chromium run measured the real `.tvo-panel` at 680×525 and exercised default, search and panel-preview states (screenshots in `docs/assets/v05/overview-*-live.png`).
+
+### Product decisions
+
+- **Return default (confirmed 2026-12-23):** delivery only appends the attributed summary card. It never auto-continues the original agent, and no auto-continue feature or setting is needed. The original agent continues only when the user explicitly clicks 「让原智能体继续」.
+- **Overview ordering (still open):** most recently used context first; running is only a badge, never a sort priority. Search results keep context grouping and recency order.
+- **Multiple returns on one handoff chain (still open):** not enabled in v0.5. Each handoff link accepts one return; an idempotent replay returns the original record and never appends a second message. A future chain/adoption policy is not yet defined.
 
 ### Added (v0.4 line, previously unreleased)
 

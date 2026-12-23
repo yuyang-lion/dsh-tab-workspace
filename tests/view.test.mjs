@@ -531,6 +531,8 @@ async function setControlValue(h, element, value) {
 test('workbench overview is read-only, filters and searches tabs, previews live state and jumps to a tag', async (t) => {
   const h = await createHarness({ native: true }); t.after(() => h.dispose());
   const runtime = h.runtime;
+  const mainRow = h.ctx.sessions.list.getSnapshot().byId['session-main'];
+  mainRow.cwd = '/work/dsh-tab-workspace'; mainRow.updatedAt = Date.now();
   await h.run(function () { assert.equal(runtime.openNativeAction('terminal'), true); });
   await h.settle(5);
   const terminalState = h.native.terminalViews[0].view.state;
@@ -559,8 +561,11 @@ test('workbench overview is read-only, filters and searches tabs, previews live 
   await h.settle();
   const panel = document.querySelector('.tvo-panel'); assert.ok(panel, 'overview dialog opens explicitly');
   assert.equal(panel.querySelector('#tvo-title').textContent, '工作台总览');
-  assert.equal(document.activeElement, panel.querySelector('.tvo-search'), 'search receives initial focus');
-  assert.equal(panel.querySelector('.tvo-searchKbd').textContent, '⌘ ⇧ K', 'the shortcut hint comes from the live shortcut catalog');
+  assert.equal(document.activeElement, panel, 'the R1 default state opens without the search focus ring');
+  assert.match(panel.querySelector('.tvo-searchKbd').textContent, /^(⌘|Ctrl) K$/, 'the in-dialog focus hint matches the click-or-shortcut search behavior');
+  assert.equal(panel.querySelector('.tvo-close').textContent.trim(), '×');
+  assert.equal(panel.querySelector('.tvo-close').getAttribute('aria-label'), '关闭总览');
+  assert.equal(panel.querySelector('.tvo-lead').textContent, '所有上下文仍在原地；这里只是临时导航层。');
   let groups = Array.from(panel.querySelectorAll('.tvo-group'));
   assert.equal(groups.length, 2);
   const pluginsGroup = groups.find(function (g) { return /插件/.test(g.textContent); }); const conversationGroup = groups.find(function (g) { return /会话一/.test(g.textContent); });
@@ -573,15 +578,21 @@ test('workbench overview is read-only, filters and searches tabs, previews live 
   await h.click(panel.querySelector('[data-filter="terminal"]')); await h.settle();
   groups = Array.from(document.querySelectorAll('.tvo-group')); assert.equal(groups.length, 1);
   assert.equal(document.querySelector('.tvo-previewTitle').textContent, 'pnpm test --watch');
+  assert.match(document.querySelector('.tvo-previewNote').textContent, /dsh-tab-workspace.*最后活动 刚刚/, 'the default preview shows workspace and last activity like 10A');
   assert.match(document.querySelector('.tvo-term').textContent, /74 tests passed/);
   assert.equal(document.querySelector('.tvo-openBtn').textContent.includes('打开这个标签'), true);
   await setTerminal('pnpm test --watch', '', { type: 'output', data: '\u001b[32m75 tests passed\u001b[0m\nwatching for changes...' });
   assert.match(document.querySelector('.tvo-term').textContent, /75 tests passed/, 'incremental terminal output refreshes the cached preview');
 
   await h.click(document.querySelector('[data-filter="all"]')); await h.settle();
-  const search = document.querySelector('.tvo-search'); assert.equal(document.activeElement, search);
+  const search = document.querySelector('.tvo-search'); search.focus();
   await setControlValue(h, search, 'watch');
   assert.match(document.querySelector('.tvo-resultSummary').textContent, /找到 1 个匹配 · 1 个上下文/);
+  assert.equal(document.querySelector('.tvo-lead').textContent, '在全部上下文里找一个终端、浏览器或面板标签。');
+  assert.equal(document.querySelector('.tvo-colHead').textContent.trim(), '搜索结果');
+  assert.match(document.querySelector('.tvo-searchHint').textContent, /为什么只显示 1 项？/);
+  assert.match(document.querySelector('.tvo-searchHint').textContent, /搜索会匹配完整的标签标题、类型和上下文/);
+  assert.equal(document.querySelector('.tvo-openBtn').classList.contains('is-search'), true);
   groups = Array.from(document.querySelectorAll('.tvo-group')); assert.equal(groups.length, 1);
   assert.match(groups[0].querySelector('.tvo-groupCount').textContent, /1 个匹配/);
   assert.equal(document.querySelectorAll('.tvo-item').length, 1);
@@ -600,7 +611,6 @@ test('workbench overview is read-only, filters and searches tabs, previews live 
 
   await h.run(function () { runtime.openOverview(); }); await h.settle();
   await h.click(document.querySelector('[data-filter="terminal"]')); await h.settle();
-  assert.equal(document.activeElement, document.querySelector('.tvo-search'));
   const saved = JSON.parse(dom.window.localStorage.getItem(STORAGE_KEY));
   await h.key(document.querySelector('.tvo-search'), 'Enter'); await h.settle();
   assert.equal(document.querySelector('.tvo-panel'), null, 'Enter closes the overview after a successful jump');
@@ -609,6 +619,11 @@ test('workbench overview is read-only, filters and searches tabs, previews live 
   const afterJump = JSON.parse(dom.window.localStorage.getItem(STORAGE_KEY));
   assert.deepEqual(afterJump.contexts['panel:plugins'], saved.contexts['panel:plugins'], 'other contexts (including active tab and order) are untouched');
   assert.equal(afterJump.contexts['conversation:session-main'], saved.contexts['conversation:session-main'], 'the native-only context has no persisted panel order to rewrite');
+  await h.run(function () { runtime.openOverview(); }); await h.settle();
+  const close = document.querySelector('.tvo-panel .tvo-close'); assert.ok(close, 'the R1 close × button replaces the old Esc pill');
+  assert.equal(close.textContent.trim(), '×');
+  await h.click(close); await h.settle();
+  assert.equal(document.querySelector('.tvo-panel'), null, 'clicking close × dismisses the overview');
 });
 
 test('handoff source bar opens the editable return dialog and confirmation switches to the original session', async (t) => {

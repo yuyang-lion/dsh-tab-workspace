@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import css from './overview.css'
 import {
@@ -12,23 +12,20 @@ function fill(template, values) {
   return out
 }
 
-function fallbackShortcutText() {
+function searchFocusHint() {
   try {
     const platform = typeof navigator !== 'undefined' ? String(navigator.platform || navigator.userAgent || '') : ''
-    return /mac|iphone|ipad/i.test(platform) ? '⌘ ⇧ K' : 'Ctrl ⇧ K'
-  } catch (error) { return 'Ctrl ⇧ K' }
+    return /mac|iphone|ipad|iPod/i.test(platform) ? '⌘ K' : 'Ctrl K'
+  } catch (error) { return 'Ctrl K' }
 }
-function shortcutFromCatalog(catalog) {
-  try {
-    const entry = Array.isArray(catalog) ? catalog.find(function (item) { return item && item.id === 'tab-workspace.overview' }) : undefined
-    return entry && Array.isArray(entry.keys) && entry.keys.length > 0 ? entry.keys.join(' ') : ''
-  } catch (error) { return '' }
-}
-function useOverviewShortcut(catalog) {
-  const subscribe = useCallback(function (onChange) { return catalog && typeof catalog.subscribe === 'function' ? catalog.subscribe(onChange) : function () {} }, [catalog])
-  const getSnapshot = useCallback(function () { return catalog && typeof catalog.getSnapshot === 'function' ? catalog.getSnapshot() : null }, [catalog])
-  const list = useSyncExternalStore(subscribe, getSnapshot)
-  return shortcutFromCatalog(list) || fallbackShortcutText()
+
+function relativeActivity(t, updatedAt) {
+  const stamp = typeof updatedAt === 'number' && Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : 0
+  const diff = stamp ? Math.max(0, Date.now() - stamp) : 0
+  if (diff < 60000) return t('overviewJustNow')
+  if (diff < 3600000) return fill(t('overviewMinutesAgo'), { n: Math.floor(diff / 60000) })
+  if (diff < 86400000) return fill(t('overviewHoursAgo'), { n: Math.floor(diff / 3600000) })
+  return fill(t('overviewDaysAgo'), { n: Math.floor(diff / 86400000) })
 }
 
 function typeLabel(t, kind) {
@@ -50,35 +47,33 @@ function localizeContexts(contexts, t) {
 }
 
 function SearchIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.8" /><path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-}
-function ChevronEnterIcon() {
-  return <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16 4v7a3 3 0 0 1-3 3H5M8 10l-3.5 4L8 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  return <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="2.1" /><path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" /></svg>
 }
 function TerminalIcon() {
-  return <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.7 6 7 2.5 10.3M7.5 10.6h5.5" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  return <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 3.7 6 7 2.5 10.3M7.5 10.6h5.5" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
 function BrowserIcon() {
-  return <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2.2" stroke="currentColor" strokeWidth="1.25" /><path d="M2.4 6.2h11.2M4.4 4.6h.1M6 4.6h.1" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" /></svg>
+  return <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.6" stroke="currentColor" strokeWidth="1.35" /><circle cx="8" cy="8" r="2.2" stroke="currentColor" strokeWidth="1.2" /></svg>
 }
 function PanelIcon() {
-  return <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.7" width="12" height="10.6" rx="2" stroke="currentColor" strokeWidth="1.25" /><path d="M6.4 2.9v10.2M4.2 5.3h.2M4.2 7.2h.2M4.2 9.1h.2" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" /></svg>
+  return <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2.7" width="12" height="10.6" rx="2" stroke="currentColor" strokeWidth="1.3" /><path d="M6.4 2.9v10.2H4.2M7.2 5.6h4.4M7.2 8.1h4.4M7.2 10.6h2.8" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" /></svg>
 }
 function KindIcon({ kind }) {
   if (kind === 'terminal') return <TerminalIcon />
   if (kind === 'browser') return <BrowserIcon />
   return <PanelIcon />
 }
-function RunningMark() {
-  return <span className="tvo-running"><span className="tvo-runningDot" aria-hidden="true" />{null}</span>
-}
 
 function TerminalSnapshot({ item, t }) {
-  const lines = Array.isArray(item.preview && item.preview.lines) ? item.preview.lines : []
+  const lines = Array.isArray(item.preview && item.preview.lines) ? item.preview.lines.slice(-3) : []
   return (
-    <div className="tvo-term" role="img" aria-label={t('overviewLiveSnapshot')}>
+    <div className="tvo-term" role="img" aria-label={(lines.length > 0 ? lines.join(' ') + ' — ' : '') + t('overviewLiveSnapshot')}>
       {lines.length > 0
-        ? lines.map(function (line, index) { return <div className="tvo-termLine" key={index}>{line || ' '}</div> })
+        ? lines.map(function (line, index) {
+            const trimmed = String(line || '').trim()
+            const extra = /^[✓✔]/.test(trimmed) ? ' tvo-termOk' : /^↳/.test(trimmed) ? ' tvo-termMutedLine' : ''
+            return <div className={'tvo-termLine' + extra} key={index}>{line || ' '}</div>
+          })
         : <div className="tvo-termLine tvo-termMuted">{t('overviewTerminalEmpty')}</div>}
     </div>
   )
@@ -112,21 +107,22 @@ function PreviewPane({ entry, activeContextKey, query, t }) {
   const context = entry.context
   const label = item.label || item.typeLabel
   const kind = item.preview && item.preview.kind ? item.preview.kind : item.kind
+  const searching = !!query
+  const meta = searching
+    ? fill(t('overviewRestoreRecentNote'), { type: item.typeLabel })
+    : ((context.workspaceLabel ? context.workspaceLabel + '  ·  ' : '') + t('overviewLastActivity') + ' ' + relativeActivity(t, context.updatedAt))
   return (
     <div className="tvo-previewInner">
-      <div className="tvo-previewKicker">{query ? t('overviewWillOpen') : t('overviewPreviewSelected')}</div>
+      <div className="tvo-previewKicker">{searching ? t('overviewWillOpen') : t('overviewPreviewSelected')}</div>
       <div className="tvo-previewBadges">
-        <span className="tvo-previewKind"><KindIcon kind={kind} />{item.typeLabel}</span>
+        <span className="tvo-previewKindIcon" data-kind={kind}><KindIcon kind={kind} /></span>
+        <span className="tvo-previewTypePill">{item.typeLabel}</span>
         {item.running ? <span className="tvo-previewRunning"><span className="tvo-runningDot" aria-hidden="true" />{t('overviewRunningBadge')}</span> : null}
       </div>
       <div className="tvo-previewTitle">{label}</div>
-      <div className="tvo-previewContextLabel">{t('overviewBelongsTo')}</div>
+      <div className="tvo-previewContextLabel">{searching ? t('overviewSwitchLabel') : t('overviewBelongsTo')}</div>
       <div className="tvo-previewContext">{context.title}</div>
-      <div className="tvo-previewNote">
-        {query || entry.contextKey !== activeContextKey
-          ? fill(t('overviewSwitchNote'), { type: item.typeLabel })
-          : fill(t('overviewRestoreNote'), { type: item.typeLabel })}
-      </div>
+      <div className="tvo-previewNote">{meta}</div>
       <div className="tvo-previewRule" />
       <div className="tvo-previewSnapLabel">{t('overviewLiveSnapshot')}</div>
       {kind === 'terminal' ? <TerminalSnapshot item={item} t={t} /> : null}
@@ -149,12 +145,11 @@ function focusTrap(panel, event) {
   if (focusables.length === 0) return
   const first = focusables[0]
   const last = focusables[focusables.length - 1]
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) { event.preventDefault(); last.focus() }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
 }
 
-function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
-  const shortcutText = useOverviewShortcut(shortcutCatalog)
+function OverviewDialog({ runtime, data, t }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const [preferred, setPreferred] = useState(null)
@@ -164,6 +159,7 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
   const restoreRef = useRef(null)
   const listRef = useRef(null)
 
+  const searching = query.trim().length > 0
   const localized = useMemo(function () { return localizeContexts(data.contexts, t) }, [data.contexts, t])
   const counts = useMemo(function () { return overviewTypeCounts(localized) }, [localized])
   const runningCount = useMemo(function () {
@@ -179,7 +175,7 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
   }, [flat, selectedKey])
   const selectedIndex = selectedEntry ? flat.findIndex(function (entry) { return entry.selectionKey === selectedEntry.selectionKey }) : -1
   const selectedOptionId = selectedIndex >= 0 ? 'tvo-option-' + selectedIndex : undefined
-  const lbl = function (label, kind) { return label + '-' + kind }
+  const searchHint = searchFocusHint()
 
   function focusSearch() {
     const input = searchRef.current
@@ -188,7 +184,8 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
 
   useEffect(function () {
     restoreRef.current = document.activeElement
-    focusSearch()
+    const panel = panelRef.current
+    if (panel && typeof panel.focus === 'function') { try { panel.focus({ preventScroll: true }) } catch (error) {} }
     return function () {
       const node = restoreRef.current
       if (node && node.isConnected && typeof node.focus === 'function') { try { node.focus() } catch (error) {} }
@@ -238,12 +235,16 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
       if (tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA' || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
       event.preventDefault(); event.stopPropagation(); openSelected(); return
     }
-    if (key === 'Tab') focusTrap(panelRef.current, event)
+    if (key === 'Tab') { focusTrap(panelRef.current, event); return }
+    if (key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey && event.target === panelRef.current) {
+      event.preventDefault()
+      setFailure('')
+      setQuery(key)
+      focusSearch()
+    }
   }
 
-  function chooseFilter(next) {
-    setFilter(next); setFailure(''); focusSearch()
-  }
+  function chooseFilter(next) { setFilter(next); setFailure('') }
   function clearQuery() { setQuery(''); setFailure(''); focusSearch() }
 
   const filters = [
@@ -264,10 +265,12 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
           <div className="tvo-headText">
             <div className="tvo-eyebrow">{t('overviewEyebrow')}</div>
             <h2 className="tvo-title" id="tvo-title">{t('overviewTitle')}</h2>
-            <p className="tvo-lead" id="tvo-lead">{t('overviewLead')}</p>
+            <p className="tvo-lead" id="tvo-lead">{searching ? t('overviewSearchLead') : t('overviewLead')}</p>
           </div>
-          <button type="button" className="tvo-esc" aria-label={t('overviewEsc')} onClick={function () { runtime.closeOverview() }}>Esc</button>
         </div>
+        <button type="button" className="tvo-close" aria-label={t('overviewEsc')} title={t('overviewEsc')} onClick={function () { runtime.closeOverview() }}>
+          <span aria-hidden="true">×</span>
+        </button>
 
         <div className="tvo-searchWrap">
           <span className="tvo-searchIcon"><SearchIcon /></span>
@@ -279,9 +282,9 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
           />
           {query
             ? <button type="button" className="tvo-clear" aria-label={t('overviewClearSearch')} title={t('overviewClearSearch')} onClick={clearQuery}>
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+                <svg width="9" height="9" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg>
               </button>
-            : <kbd className="tvo-searchKbd" title={t('overviewOpen')}>{shortcutText}</kbd>}
+            : <kbd className="tvo-searchKbd" title={t('overviewOpen')}>{searchHint}</kbd>}
         </div>
 
         <div className="tvo-toolbar">
@@ -297,7 +300,7 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
               )
             })}
           </div>
-          {query
+          {searching
             ? <div className="tvo-resultSummary" role="status">{fill(t('overviewFound'), { n: result.matchCount, m: result.contextCount })}</div>
             : <div className="tvo-runningSummary"><span className="tvo-runningDot" aria-hidden="true" />{runningCount + t('overviewRunningSuffix')}</div>}
         </div>
@@ -305,8 +308,8 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
         <div className="tvo-body">
           <div className="tvo-listCol">
             <div className="tvo-colHead">
-              <span>{t('overviewContextsLabel')}</span>
-              <span className="tvo-colCount">{fill(t('overviewTagsCount'), { n: result.matchCount })}</span>
+              <span>{searching ? t('overviewSearchResults') : t('overviewContextsLabel')}</span>
+              {searching ? null : <span className="tvo-colCount">{fill(t('overviewContextsTags'), { c: result.contextCount, n: result.matchCount })}</span>}
             </div>
             {result.groups.length === 0 ? (
               <div className="tvo-empty" role="status">
@@ -314,53 +317,61 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
                 <div className="tvo-emptyBody">{counts.all === 0 ? t('overviewEmptyBody') : t('overviewNoResultsBody')}</div>
               </div>
             ) : (
-              <div className="tvo-groups" id="tvo-listbox" role="listbox" aria-label={t('overviewSearchLabel')} ref={listRef}>
-                {result.groups.map(function (group, groupIndex) {
-                  const groupSelected = !!selectedEntry && selectedEntry.contextKey === group.key
-                  return (
-                    <div className="tvo-group" key={group.key} role="group" data-selected={groupSelected ? 'true' : 'false'}>
-                      <div className="tvo-groupHead">
-                        <span className="tvo-contextBadge">{group.badge}</span>
-                        <span className="tvo-contextTitle" title={group.title}>{group.title}</span>
-                        {group.active ? <span className="tvo-current">{t('overviewCurrent')}</span> : null}
-                        <span className="tvo-groupCount">{group.matched ? fill(t('overviewMatchesBadge'), { n: group.count }) : fill(t('overviewTagsCount'), { n: group.count })}</span>
+              <div className="tvo-groups" ref={listRef} data-searching={searching ? 'true' : 'false'}>
+                <div className="tvo-groupsList" id="tvo-listbox" role="listbox" aria-label={t('overviewSearchLabel')}>
+                  {result.groups.map(function (group) {
+                    const groupSelected = !!selectedEntry && selectedEntry.contextKey === group.key
+                    return (
+                      <div className="tvo-group" key={group.key} role="group" data-selected={groupSelected ? 'true' : 'false'}>
+                        <div className="tvo-groupHead">
+                          <span className="tvo-contextBadge" data-kind={group.kind}>{group.badge}</span>
+                          <span className="tvo-contextTitle" title={group.title}>{group.title}</span>
+                          {group.active ? <span className="tvo-current">{t('overviewCurrent')}</span> : null}
+                          <span className="tvo-groupCount">{group.matched ? fill(t('overviewMatchesBadge'), { n: group.count }) : fill(t('overviewTagsCount'), { n: group.count })}</span>
+                        </div>
+                        <div className="tvo-items">
+                          {group.items.map(function (item) {
+                            const entry = flat.find(function (candidate) { return candidate.contextKey === group.key && candidate.item.id === item.id })
+                            if (!entry) return null
+                            const index = flat.indexOf(entry)
+                            const selected = entry.selectionKey === selectedKey
+                            const label = item.label || item.typeLabel
+                            const showType = !!item.label
+                            return (
+                              <div key={item.id} role="option" aria-selected={selected ? 'true' : 'false'} id={'tvo-option-' + index}
+                                className="tvo-item" data-selected={selected ? 'true' : 'false'} data-kind={item.kind}
+                                onMouseDown={function (event) { event.preventDefault() }}
+                                onClick={function () { select(entry) }}
+                                onDoubleClick={function () { select(entry); openEntry(entry) }}>
+                                <span className="tvo-itemIcon" aria-hidden="true"><KindIcon kind={item.kind} /></span>
+                                {showType ? <span className="tvo-itemType">{item.typeLabel}</span> : null}
+                                <span className="tvo-itemLabel">{label}</span>
+                                {item.running ? <span className="tvo-itemRunning"><span className="tvo-runningDot" aria-hidden="true" />{t('overviewRunningBadge')}</span> : null}
+                                {selected ? <span className="tvo-itemEnter" aria-hidden="true">↵</span> : null}
+                              </div>
+                            )
+                          })}
+                        </div>
                       </div>
-                      <div className="tvo-items">
-                        {group.items.map(function (item) {
-                          const entry = flat.find(function (candidate) { return candidate.contextKey === group.key && candidate.item.id === item.id })
-                          if (!entry) return null
-                          const index = flat.indexOf(entry)
-                          const selected = entry.selectionKey === selectedKey
-                          const label = item.label || item.typeLabel
-                          const showType = !!item.label
-                          return (
-                            <div key={item.id} role="option" aria-selected={selected ? 'true' : 'false'} id={'tvo-option-' + index}
-                              className="tvo-item" data-selected={selected ? 'true' : 'false'} data-kind={item.kind}
-                              onMouseDown={function (event) { event.preventDefault() }}
-                              onClick={function () { select(entry) }}
-                              onDoubleClick={function () { select(entry); openEntry(entry) }}>
-                              <span className="tvo-itemIcon" aria-hidden="true"><KindIcon kind={item.kind} /></span>
-                              {showType ? <span className="tvo-itemType">{item.typeLabel}</span> : null}
-                              <span className="tvo-itemLabel">{label}</span>
-                              {item.running ? <span className="tvo-itemRunning"><span className="tvo-runningDot" aria-hidden="true" />{t('overviewRunningBadge')}</span> : null}
-                              {selected ? <span className="tvo-itemEnter" aria-hidden="true"><ChevronEnterIcon /></span> : null}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
+                {searching && result.matchCount > 0 ? (
+                  <div className="tvo-searchHint" role="note">
+                    <div className="tvo-searchHintTitle">{fill(t('overviewSearchWhyTitle'), { n: result.matchCount })}</div>
+                    <div className="tvo-searchHintBody">{t('overviewSearchWhyBody')}</div>
+                  </div>
+                ) : null}
               </div>
             )}
             {failure ? <div className="tvo-failure" role="alert">{failure}</div> : null}
           </div>
 
           <aside className="tvo-preview" aria-label={t('overviewPreviewSelected')}>
-            <PreviewPane entry={selectedEntry} activeContextKey={data.activeContextKey} query={query.trim()} t={t} />
+            <PreviewPane entry={selectedEntry} activeContextKey={data.activeContextKey} query={searching ? query.trim() : ''} t={t} />
             {selectedEntry ? (
-              <button type="button" className="tvo-openBtn" onClick={openSelected}>
-                <span>{query.trim() ? t('overviewOpenSwitch') : t('overviewOpenTag')}</span><ChevronEnterIcon />
+              <button type="button" className={'tvo-openBtn' + (searching ? ' is-search' : '')} onClick={openSelected}>
+                <span>{searching ? t('overviewOpenSwitch') : t('overviewOpenTag')}</span><span className="tvo-openHint" aria-hidden="true">↵</span>
               </button>
             ) : null}
           </aside>
@@ -369,20 +380,20 @@ function OverviewDialog({ runtime, data, t, shortcutCatalog }) {
         <div className="tvo-foot">
           <div className="tvo-footKeys">
             <kbd>↑</kbd><kbd>↓</kbd><span>{t('overviewKeysMove')}</span>
-            <kbd>Enter</kbd><span>{query.trim() ? t('overviewEnterSwitch') : t('overviewEnter')}</span>
-            <kbd>Esc</kbd><span>{t('overviewEsc')}</span>
+            <kbd>Enter</kbd><span>{searching ? t('overviewEnterSwitch') : t('overviewEnter')}</span>
+            <kbd>Esc</kbd><span>{searching ? t('overviewSearchEsc') : t('overviewEsc')}</span>
           </div>
-          <div className="tvo-footNote">{query.trim() ? t('overviewFooterNoteSearch') : t('overviewFooterNote')}</div>
+          <div className="tvo-footNote">{searching ? t('overviewFooterNoteSearch') : t('overviewFooterNote')}</div>
         </div>
       </div>
     </div>
   )
 }
 
-function OverviewRoot({ runtime, t, shortcutCatalog }) {
+function OverviewRoot({ runtime, t }) {
   const overview = useSyncExternalStore(runtime.subscribeOverview, runtime.getOverviewSnapshot)
   if (!overview || !overview.open) return null
-  const content = <OverviewDialog runtime={runtime} data={overview} t={t} shortcutCatalog={shortcutCatalog} />
+  const content = <OverviewDialog runtime={runtime} data={overview} t={t} />
   return createPortal(content, document.body)
 }
 
@@ -390,5 +401,5 @@ export function WorkbenchOverviewSlot(props) {
   if (!props || !props.tabWorkspaceRuntime) return null
   const runtime = props.tabWorkspaceRuntime
   const t = typeof props.t === 'function' ? props.t : function (key) { return key }
-  return <OverviewRoot runtime={runtime} t={t} shortcutCatalog={props.shortcutCatalog || null} />
+  return <OverviewRoot runtime={runtime} t={t} />
 }

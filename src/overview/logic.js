@@ -63,6 +63,8 @@ export function filterOverview(contexts, options) {
       badge: context.badge,
       active: context.active === true,
       lastSeen: typeof context.lastSeen === 'number' ? context.lastSeen : 0,
+      workspaceLabel: typeof context.workspaceLabel === 'string' ? context.workspaceLabel : '',
+      updatedAt: typeof context.updatedAt === 'number' && Number.isFinite(context.updatedAt) ? context.updatedAt : 0,
       items: items,
       count: items.length,
       matched: matched,
