@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 |---|---|
-| 状态 | 计划草案（2026-12-21）；以下测试**尚未实现/尚未执行** |
-| 对象 | [SPEC](SPEC.md) 的 v0.4 契约、[PRD](PRD.md) 的 P0 需求与升级承诺 |
-| 基线 | 当前仓库 60 项测试只覆盖 v0.3 + 未发布中间原生标签增量；不作为 v0.4 验收证据 |
-| 结果记录 | 实现后把实际命令、版本、日期、环境、证据链接与局限写入 [VERIFICATION.md](../VERIFICATION.md) / [COMPATIBILITY.md](../COMPATIBILITY.md)，不预填结果 |
+| 状态 | 原测试计划（2026-12-21）；已实现与实跑证据见 [VERIFICATION.md](../VERIFICATION.md)。下文是验收设计，不代表全部用例已实现或已执行 |
+| 对象 | [SPEC](SPEC.md) 的 v0.4 契约、[PRD](PRD.md) 的 P0 需求与升级承诺（含 2026-12-23 合并的 handoff） |
+| 基线 | 2026-12-23 合并候选 `npm run verify` **72/72**：原 54 项上下文/controller/view/bundle/layout 测试 + 18 项迁移 handoff 测试；证据见 VERIFICATION |
+| 结果记录 | 实际命令、版本、日期、环境、证据与局限写入 [VERIFICATION.md](../VERIFICATION.md) / [COMPATIBILITY.md](../COMPATIBILITY.md)；本文件保留计划，不宣称所有计划用例都已通过 |
 
 ## 1. 目标与原则
 
@@ -158,8 +158,9 @@
 5. **结果记录规则**：只有当天实际运行并通过的测试才写 Pass；写明环境/版本/测试 ID/结果/链接；未执行的写 Not run 及原因。核验通过后由维护者更新 `docs/VERIFICATION.md` 和 `docs/COMPATIBILITY.md`。
 6. **退出/回滚**：若真机/升级矩阵失败，不扩 `engines.dsh`、不发版；保留 v0.3.0 与旧存储，修复后重跑受影响层级及所有依赖回归。
 
-## 6. 当前基线（不是 v0.4 结果）
+## 6. 当前状态（2026-12-23）
 
-- 已发布 v0.3.0 的 49 项、当前工作树 60 项测试和 2026-12-20 的隔离 Web 冒烟只说明旧版本行为；上下文模型/新键/新头部尚未实现，不能计为通过。
-- 当前已知系统风险：对 DSH 私有 slots/store/retainTabs/DOM 标记的依赖。v0.4 的测试目标之一就是把这些风险暴露为可预测的降级，而不是堆叠更多正常路径用例。
-- 认证版本范围、平台与结果待 Phase 0 后填写，当前不声明任何 v0.4 兼容证据。
+- 当前合并候选通过 **72/72** `npm run verify`（Node 22.22.1）：54 项上下文标签测试 + 18 项 handoff 测试。原计划中的部分 L1–L4 用例已实现，但并非每一项都有独立证据；明细以 [VERIFICATION.md](../VERIFICATION.md) 为准。
+- 2026-12-23 在 DSH Desktop 0.3.0-rc.4 热加载合并 bundle，确认唯一交接入口、弹窗的真实模型/推理强度/上下文选项与 Esc 关闭。随后在隔离 DSH Web 0.3.0-rc.4 Chromium 中，用合并 bundle 以「最新状态」和「完整记录」各完成一次实际「开始会话」：新会话在同工作区创建并打开、模型/上下文/摘要标题正确、原会话不变；细节见 VERIFICATION.md。升级矩阵、VoiceOver、性能等发布门槛仍未完成。
+- 当前已知系统风险：对 DSH 私有 slots/store/retainTabs/DOM 标记的依赖。v0.4 的测试目标之一是把这些风险暴露为可预测的降级，而不是堆叠更多正常路径用例。
+- 已发布 npm latest 仍是 0.3.0；源 package.json 已 bump 到 0.4.0 候选但尚未发布。认证版本范围与完整结果仍待补齐。

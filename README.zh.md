@@ -16,7 +16,7 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。**72/72** 自动化测试通过。代码已提交到仓库，但 npm 包尚未升版或发布，部分 Desktop 与升级矩阵验证仍待完成。
+- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。**72/72** 自动化测试通过。源码版本已升至 `0.4.0`（候选，尚未发布；npm `latest` 仍为 `0.3.0`），部分 Desktop 与升级矩阵验证仍待完成。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -152,7 +152,7 @@ npm run build
 
 插件依赖 DSH 客户端扩展点，包括 `shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`、`ctx.sessions.list`、`ctx.uiSession.sessionStatus`、`ctx.sidebarRight`、`ctx.sidebarRightTabs`、`ctx.shortcuts`、`ctx.uiWorkspace`、`ctx.modelDirectories`；终端 Shell 列表还读取可选的 `ctx.webTerminals`。交接还使用 DSH 的会话 Markdown 导出（`api/session.markdown`）与宿主服务（webServer、sessionTitle、sessions）。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。
 
-2026-12-23，合并后的 bundle 在当前 DSH Desktop 0.3.0-rc.4 会话中热加载：标题栏只出现一个交接按钮；弹窗可打开并显示实时模型/推理强度与上下文选项，Esc 可关闭。建新会话流程此前用同一交接实现做过真实 DSH Desktop 验证，见 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
+2026-12-23，合并后的 bundle 在当前 DSH Desktop 0.3.0-rc.4 会话中热加载：标题栏只出现一个交接按钮；弹窗可打开并显示实时模型/推理强度与上下文选项，Esc 可关闭。随后在隔离的 DSH Web 0.3.0-rc.4 Chromium 中用合并 bundle 分别实跑 **最新状态** 与 **完整记录** 交接：两次都创建并打开了同一工作区的新会话、选择 `opencode-go/deepseek-v4.1-flash`、发送预期交接提示，并在 fallback 后得到 provider 摘要标题；原会话保持不变。完整证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md) 与 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 
 ## 数据与隐私
 

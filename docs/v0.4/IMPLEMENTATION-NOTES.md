@@ -4,7 +4,7 @@
 |---|---|
 | 状态 | **源码/文档/原型已提交到当前分支；2026-12-23 已合并原 `dsh-agent-handoff`；未发布 npm** |
 | 基线 | 规划基线 `main` `8f92f3c`；2026-12-22 提交 v0.4 实现与文档；2026-12-23 合并交接实现。 |
-| 环境 | 当前安装的 DSH `0.3.0-rc.4`；npm 包版本仍为 `0.3.0`（未 bump） |
+| 环境 | 当前安装的 DSH `0.3.0-rc.4`；源候选版本已 bump 到 `0.4.0`，npm `latest` 仍为已发布的 `0.3.0` |
 | 自动化 | `npm run verify` 通过：**72/72**（原 54 + 迁移的 18 项交接测试）；本轮在 Node 22.22.1 重跑通过；构建产物约 114.7 KB；此前 54 项曾在 Node 20.20.2 / 22.22.1 / 24.23.0 通过 |
 
 ## 1. 实际实现范围
@@ -27,7 +27,7 @@
 5. **完整升级矩阵未跑**：仅验证 DSH `0.3.0-rc.4` 的本地 Web Chromium（隔离 profile 的插件条/原生标签）与 macOS DSH Desktop（真实非空会话的 header `+` 打开 Picker）；Desktop 上的菜单项点选/chips/原生终端浏览器仍未实机覆盖。未在下一 DSH 版本/预发布、其他 OS 上验证，也未做真实原地 DSH 升级演练。R-10、T-UPG 大部分仍未执行。
 6. **实时覆盖仍是部分的**：隔离 Web Chromium 的 disposable profile 没有模型凭据，只有空白会话（hero），DSH 对空白会话不渲染 `conversation.session.header`（`hideChrome`）。2026-12-21 第二轮已在用户刷新后的真实 DSH Desktop 0.3.0-rc.4 非空会话里确认 header `+` 能打开 portaled picker，且 AX 中次级导航仅见 轨迹/上下文/编队/统计（「对话」被隐藏）；但真实会话里**点选菜单项→出现子标签 chips→点根回 Chat→关闭/切上下文恢复**的整条链路仍未实机重放，由 15 个 jsdom/React 视图测试 + 源码核对官方 slot 契约覆盖。
 7. **部分交互仅由 jsdom 自动化覆盖**：Shell 子菜单选择/失败重试、键盘/焦点、右键菜单、拖拽重排的**真实鼠标**路径未在本次实时 Chromium 操作中完全重放；逻辑已有测试，仍需真实交互回归。VoiceOver、原生 Desktop 的其余路径（菜单点选、chips、原生终端/浏览器）、性能/内存预算未测。
-8. **包仍标 v0.3.0**：没有 bump version、CHANGELOG 仍为 Unreleased、未发布 npm；源码于 2026-12-22 按用户明确要求提交到 GitHub。提交不等于发布。
+8. **已修复版本标识（2026-12-23）**：源 `package.json`/`package-lock.json` 已升为 `0.4.0`（候选，未发布）；npm `latest` 仍为 `0.3.0`，CHANGELOG 继续位于 Unreleased。发布是独立步骤，提交/升版不等于发布。
 
 ## 3. 自动化证据（2026-12-21 初始基线 + 2026-12-23 合并交接）
 
@@ -89,5 +89,6 @@
 
 - **来源：** 将本机独立插件目录 `agent-handoff`（`dsh-agent-handoff@0.1.0`，非 git 仓库）的代码合并进本仓库。客户端源码在 `src/handoff/`；宿主标题刷新入口替换了原先空的顶层 `index.js`；`src/index.js` 现在同时组合标签 workspace 与交接 UI。原独立 bundle 已从 desktop profile 的依赖和 bundles 中移除（`plugin_manager remove_bundle dsh-agent-handoff`），旧目录仅作为本机备份保留。
 - **新增/调整：** 迁移 `src/handoff/{client.jsx,handoff.js,logic.js,i18n.js,icon.js,styles.css}` 与 18 项测试为 `tests/handoff-*.test.mjs`；build 配方增加 JSX transform。host/client 路由改名为 `/api/dsh-tab-workspace/handoff-title-refresh` 与 `x-dsh-tab-workspace-action`，locale/slot 名改为 `tabWorkspaceHandoff` / `tab-workspace-handoff-action`；slot 为 `conversation.session.header.utilities`。
-- **测试：** `npm run verify` 通过 **72/72**（原 54 + 交接 18），`client.js` 约 114.7 KB。2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 热加载合并 bundle，确认只存在一个交接按钮、弹窗显示真实模型/推理强度与上下文选项，Esc 可关闭；本次没有新建真实会话。
+- **测试：** `npm run verify` 通过 **72/72**（原 54 + 交接 18），`client.js` 约 114.7 KB。2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 热加载合并 bundle，确认只存在一个交接按钮、弹窗显示真实模型/推理强度与上下文选项，Esc 可关闭。
+- **合并后实机端到端：** 同日在隔离 DSH Web 0.3.0-rc.4 Chromium（临时 DSH_HOME / `native-check` profile、local link、driver-owned browser）创建只回复约定短语的源会话；用合并 bundle 分别走「最新状态」与「完整记录」并点击「开始会话」。两次都在同工作区创建并打开新会话，目标选择 `opencode-go/deepseek-v4.1-flash`；最新状态提示含最新用户指令/助手进展/工作区/记录路径，完整记录提示含 `<原会话完整记录>` 块；两个标题均由 fallback 转为 provider 摘要（并出现第二次 title request），原会话未改且仍在侧栏。临时 DSH home、凭据副本、服务与浏览器检查后已清除。详见 [VERIFICATION.md](../VERIFICATION.md)。
 - **保留的原型差异：** `Fast` 开关与「打开方式：终端」未实现（只开聊天新会话）；最终入口是无框 16×16 v0.2 箭头，不是 07 蓝色圆底样式。细节、数据来源与先前实机记录见 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)、[PRD §13.5](PRD.md) 与 [SPEC §11.6](SPEC.md)。

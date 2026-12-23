@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 文档状态 | **上下文标签与交接主流程已合并实现，已提交源码仓库、未发版**（2026-12-23）；npm `latest` 仍是 v0.3.0 |
-| 目标版本 | 下一功能版本 **v0.4.0**（规划名；尚未 bump `package.json`，请勿发布当前工作树） |
+| 目标版本 | **v0.4.0**：源 `package.json`/`package-lock.json` 已 bump；尚未发布到 npm（`latest` 仍为 `0.3.0`） |
 | 设计依据 | [Figma · 06 提案 · 标签跟随左侧上下文](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（已实现为候选）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)（原始概念，主流程已实现；Fast/终端未实现）；最终入口 Figma 08 v0.2 |
 | 仓库基线 | 规划基线为 `8f92f3c`；2026-12-23 将原独立 `dsh-agent-handoff@0.1.0` 合并进本包并通过 72/72 测试；尚未发布 npm 或 bump 版本 |
 | 文档语言 | 简体中文；需求/规范使用 MUST / SHOULD / MAY |

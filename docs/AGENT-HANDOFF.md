@@ -64,7 +64,9 @@ npm run verify    # 构建 client.js 并运行全部 72 项测试 + repository c
 
 ## 验证记录
 
-在实机 DSH Desktop 0.3.0-rc.4（当前运行实例）中验证：
+**合并后复验（2026-12-23，隔离 DSH Web 0.3.0-rc.4 Chromium，临时 DSH_HOME / `native-check` profile、local link、driver-owned browser）：** 新建只回复约定短语的源会话后，用合并进 `dsh-tab-workspace@0.4.0` 候选的 bundle 分别点击交接并选择「最新状态」与「完整记录」→「开始会话」。两次均在同工作区创建并打开新会话，选择 `opencode-go/deepseek-v4.1-flash`；最新状态首条消息含最新真实指令、最新助手报告、工作区路径和记录路径（无完整记录标签），完整记录首条消息含 `<原会话完整记录>` 块（含源用户指令和回复、记录路径、无 reasoning 块）。两个新会话标题都从 fallback 变为 provider `session-title-first-prompt-llm` 摘要，各自出现两次 `session/title-llm-request`（与自动尝试 + 客户端触发的宿主刷新一致）。原源会话仍在侧栏、记录未改写。临时 `DSH_HOME`（含复制的凭据文件）、服务与浏览器在检查后已删除。
+
+**合并前实机记录（2026-12-21，独立插件安装态，DSH Desktop 0.3.0-rc.4）：**
 
 1. 安装后标题栏出现「交给其他智能体」按钮，打开弹窗显示源会话标题与正确的工作区。
 2. 智能体选择器确实列出当前配置中可用的模型组（包含 DeepSeek Account / opencode / opencode-go 等），搜索、选择与推理强度切换可用；测试会话的默认选中为 `DeepSeek V4.1 Flash 1214`（opencode-go），与当前默认模型配置一致。
