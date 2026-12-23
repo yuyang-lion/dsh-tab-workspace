@@ -1,4 +1,6 @@
-# 交接说明 — DSH Tab Workspace v0.4 本地候选实现
+# 交接说明 — DSH Tab Workspace v0.4 本地候选实现（历史快照）
+
+> **历史快照（2026-12-21）：下文关于 HEAD、未提交工作树和 54 项测试的描述已过时。** 2026-12-22 已提交 v0.4；2026-12-23 合并 `dsh-agent-handoff` 并达到 72/72 测试。当前状态见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)、[AGENT-HANDOFF.md](../AGENT-HANDOFF.md) 与仓库 git 状态。
 
 > 交接时间：2026-12-21 14:37（Asia/Shanghai；第二轮更新）
 >

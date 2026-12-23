@@ -5,18 +5,18 @@
 [![CI](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**为 DeepSeek Harness（DSH）的全局面板提供浏览器式多标签栏。**
+**为 DeepSeek Harness（DSH）提供按上下文分组的标签工作区与智能体交接。**
 
 ![DSH 标签栏](assets/tab-bar.png)
 
 DSH 原先一次只在主内容区显示一个全局面板。本插件在主内容区顶部加一条 36px 的标签栏：点击左侧多个全局菜单，每个菜单都会成为一个标签，可随时切回、关闭，也可以通过 **+** 选择新建。
 
-> **v0.4.0 开发候选版（2026-12-22）：** 当前分支实现的是**按左侧上下文分组的标签**：每个左侧菜单或会话拥有自己的根标签与 `+` 子标签，并使用 DSH 原生会话头部 action slot。代码、文档与原型已提交到源码仓库，但**未发布到 npm**；npm **0.3.0** 仍是 `latest`，下文旧功能描述对应已发布的全局标签行为。范围、本地证据与未完成门槛见 [v0.4 实现记录](docs/v0.4/IMPLEMENTATION-NOTES.md)。
+> **v0.4.0 开发候选版（2026-12-23）：** 当前分支实现的是**按左侧上下文分组的标签**：每个左侧菜单或会话拥有自己的根标签与 `+` 子标签，并使用 DSH 原生会话头部 action slot；原独立插件 **dsh-agent-handoff** 的“交给其他智能体”流程也已合并进来。代码已提交到源码仓库，但**未发布到 npm**；npm **0.3.0** 仍是 `latest`，下文旧功能描述对应已发布的全局标签行为。范围、本地证据与未完成门槛见 [v0.4 实现记录](docs/v0.4/IMPLEMENTATION-NOTES.md)。
 
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。**54/54** 自动化测试通过。代码、文档与原型已提交到仓库，但 npm 包尚未升版或发布，部分 Desktop 与升级矩阵验证仍待完成。随后新增的 **07 · 交给其他智能体** Figma 原型仅为产品设计，尚未实现。
+- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。**72/72** 自动化测试通过。代码已提交到仓库，但 npm 包尚未升版或发布，部分 Desktop 与升级矩阵验证仍待完成。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -41,9 +41,18 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 
 [![上下文标签交互状态](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
 
-### 交给其他智能体 — v0.4 Figma 原型
+### 交给其他智能体
 
-**交给其他智能体**是同一份 Figma 文件中的下一项关键工作流：[07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)（v0.1，2026.12.21）。在 DSH 原生会话标题右侧新增的蓝色循环双箭头入口，会打开一个交接弹窗，把当前工作交给**全新的独立智能体会话**，同时保持原会话不变。**目前只有 Figma 产品原型，仓库中尚未实现交接运行时。**
+**交给其他智能体**现已并入这个 v0.4 开发候选包（来自原独立插件 `dsh-agent-handoff`）。DSH 原生会话标题栏最右侧有一个无框的蓝色 16×16 双箭头按钮；点击后打开弹窗，可从 DSH 实时模型目录选择可用智能体/模型，调整推理强度，选择「最新状态（推荐）」或「完整记录」，再点「开始会话」。插件在同一工作区创建新会话、切换模型与推理强度、把交接上下文作为首条消息发送并打开新页面，原会话不被修改。
+
+新会话标题不会重命名为模型名，而是交给 DSH 的自动摘要标题服务；若首次摘要落到 fallback，宿主路由会重试摘要生成。数据来源、截图、测试与限制见 [交接功能完整说明](docs/AGENT-HANDOFF.md)。
+
+![默认交接弹窗](docs/assets/handoff/handoff-dialog.webp)
+![最新状态生成的新会话页面](docs/assets/handoff/latest-state-session.webp)
+
+**实现范围与原 Figma 概念的差异：** 已按 07 的上下文流程实现，但最终入口采用 Figma 第 **08 页 · 交接图标精简** 的无框 v0.2 箭头。原型的 **Fast** 开关和**「打开方式：终端」**本版未实现，当前只以聊天新会话方式打开。下方 07 帧保留为流程与文案调整的产品概念稿。
+
+#### 初始 Figma 方案（07A–07E）
 
 - **07A · 入口** — 会话标题栏右侧新增蓝色圆形双箭头 icon；悬浮显示名称「交给其他智能体」。
 - **07B · 默认弹窗** — 「交给其他智能体」弹窗注明来源会话，以及「只读交接当前工作区与最新进展 · 原会话保持不变」；包含目标智能体、上下文和打开方式，按钮为「取消 / 开始会话」。
@@ -68,9 +77,9 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
   <br><sub><b>07E</b> 确认后：新智能体、新页面，原会话保持不变</sub>
 </p>
 
-以上五张图均直接导出自 Figma 的 07A–07E 原型帧，保存在 `docs/assets/`。产品理由、拟定需求与验收规则见 [PRD](docs/v0.4/PRD.md) 和 [SPEC](docs/v0.4/SPEC.md)；最新可编辑稿仍以 Figma 页面为准。
+以上五张概念图直接导出自 Figma 的 07A–07E 原型帧，保存在 `docs/assets/`。产品理由、需求与验收规则见 [v0.4 PRD](docs/v0.4/PRD.md) 和 [v0.4 SPEC](docs/v0.4/SPEC.md)；实际实现差异记录在 PRD §13.5 与 SPEC §11.6。
 
-v0.4 的上下文标签设计和交接原型见 [v0.4 PRD](docs/v0.4/PRD.md) 与 [v0.4 SPEC](docs/v0.4/SPEC.md)；早期已发布的 0.3.0 基线仍见 [当前 PRD](docs/PRD.md) 与 [当前 SPEC](docs/SPEC.md)。
+v0.4 的上下文标签设计和交接实现见 [v0.4 PRD](docs/v0.4/PRD.md) 与 [v0.4 SPEC](docs/v0.4/SPEC.md)；早期已发布的 0.3.0 基线仍见 [当前 PRD](docs/PRD.md) 与 [当前 SPEC](docs/SPEC.md)。
 
 ## 功能
 
@@ -86,7 +95,8 @@ v0.4 的上下文标签设计和交接原型见 [v0.4 PRD](docs/v0.4/PRD.md) 与
 - **本机持久化**：打开的标签和上次激活的标签保存在本机，重启 DSH 后自动恢复仍可用项；已卸载插件的失效标签在启动宽限期后清理。
 - **键盘支持**：聚焦标签时可用 ←/→、Home、End 切换，Delete/Backspace 关闭可关闭标签；+ 菜单与标签右键菜单都支持 ↑/↓/Home/End 和 Esc。
 - **跟随 DSH 布局**：符合 DSH 主题；窗口缩放、侧栏与右侧栏变化时自动对齐；为 macOS 窗口左上角控件预留空间；尊重减弱动效设置。
-- **不联网、不埋点、不读取会话内容。**
+- **交给其他智能体（v0.4 候选）**：会话标题栏里的蓝色无框双箭头会打开模型/推理强度/上下文弹窗。点击「开始会话」会在同一工作区创建新会话，发送生成的「最新状态」或「完整记录」交接提示并打开页面；原会话保持不变。新会话标题交给 DSH 的上下文摘要服务生成。
+- **不发起外部网络请求、不埋点。**
 
 ## 安装
 
@@ -121,15 +131,15 @@ npm run build
 - 点击 **+** 打开面板选择菜单；已打开的会标为「已打开」，点击即在已有标签间切换。
 - 使用 **+ → 新建终端**（小箭头可选择 Shell）或 **+ → 新建浏览器**，直接在顶部中间标签栏添加原生「终端」或「浏览器」标签，真实界面在该标签下的中间内容区显示：终端可以输入命令，浏览器可在地址栏输入 URL。可像其他标签一样切换、拖拽排序、关闭；关闭会释放对应 DSH 资源。这类原生标签不参与刷新恢复或重新打开历史。仅 DSH 启用相应侧栏入口时显示浏览器项；在全局面板中触发时新标签追加到现有标签后，不切回「对话」。
 - 打开的标签与上次激活标签在重启 DSH 后恢复；若某个面板不再注册，对应标签会被清理。
+- 要把对话交给其他智能体，点击会话标题栏右侧的蓝色双箭头入口，选择目标模型和推理强度，选择「最新状态（推荐）」或「完整记录」，再点「开始会话」。新会话会在同一工作区打开，原会话保持不变。
 
 ## 工作原理
 
-- 一个纯客户端 UI 插件只贡献一个 `shell.overlay` 条目：订阅 `ctx.layout.panelInfo`，点击标签时调用 DSH 自带的 `ctx.layout.selectPanel()`。不替换 DSH 的布局，也不改动其他插件的主面板。
-- 标签栏在主内容列顶部预留 36px；主内容列定位采用防御式查找，DSH 的 frame 尚未就绪时会自动重试。
-- 标签标题与图标来自 `sidebar.panellist` 的注册项；没有侧栏入口的主面板会回退为面板 id 与通用图标。
-- 状态保存在 `localStorage` 的 `dsh.tabworkspace.v1` 中，只包含面板 id、顺序与当前激活 id。
-- 构建：[scripts/build.mjs](scripts/build.mjs) 用 esbuild 把 [src/](src/) 打包成 DSH 模块表格式的 [client.js](client.js)。React 保持外部依赖，由 DSH 模块表提供。
-- 更多细节：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+- 一个客户端插件包含两组界面：上下文标签（`src/controller.js`、`src/state.js`、`src/view.js`；`shell.overlay` + `conversation.session.header.actions`）和交接（`src/handoff/`；`conversation.session.header.utilities`），在 [src/index.js](src/index.js) 中组合并共享一份 `inject` 清单。
+- 通过防御式调用读取 DSH 自身的 `ctx.layout.selectPanel()`、侧栏面板元数据、`ctx.modelDirectories.directoryFor(sessionId)` 与会话 API；不替换 DSH 布局，也不改动其他插件的主面板。标签栏在主内容列顶部预留 36px。
+- 上下文布局保存在 `localStorage` 的 `dsh.tabworkspace.contexts.v1`；旧 v0.3 键 `dsh.tabworkspace.v1` 不读不写。标签标题与图标来自 `sidebar.panellist` 注册项。
+- 交接只在用户点击「开始会话」后读取实时模型目录、DSH 会话 Markdown 导出与源会话事件窗口。`src/handoff/handoff.js` 创建新会话、切换模型与推理强度、发送生成的交接首条消息并打开页面。宿主伴随模块 [index.js](index.js) 提供需所有者鉴权的 `/api/dsh-tab-workspace/handoff-title-refresh` 路由；首次摘要退回 fallback 时，它会重试 DSH 自己的上下文摘要标题。
+- 构建：[scripts/build.mjs](scripts/build.mjs) 用 esbuild 把 src/index.js（含 JSX 与 CSS）打包成 DSH 模块表格式的 [client.js](client.js)；React 与 react-dom 保持外部依赖。更多细节：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/v0.4/IMPLEMENTATION-NOTES.md](docs/v0.4/IMPLEMENTATION-NOTES.md)、[docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 
 ## 兼容性
 
@@ -140,13 +150,15 @@ npm run build
 | Windows/Linux 桌面版；其他 DSH Web 浏览器与系统 | 尚未测试 |
 | 其他 DSH 版本 | 尚未测试；manifest 声明 `engines.dsh: ^0.3.0-rc.4` |
 
-插件依赖 DSH 客户端扩展点（`shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`、`ctx.sessions.list`、`ctx.uiSession.sessionStatus`、`ctx.sidebarRight`、`ctx.sidebarRightTabs`、`ctx.shortcuts`）；终端 Shell 列表还读取可选的 `ctx.webTerminals`。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。
+插件依赖 DSH 客户端扩展点，包括 `shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`、`ctx.sessions.list`、`ctx.uiSession.sessionStatus`、`ctx.sidebarRight`、`ctx.sidebarRightTabs`、`ctx.shortcuts`、`ctx.uiWorkspace`、`ctx.modelDirectories`；终端 Shell 列表还读取可选的 `ctx.webTerminals`。交接还使用 DSH 的会话 Markdown 导出（`api/session.markdown`）与宿主服务（webServer、sessionTitle、sessions）。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。
+
+2026-12-23，合并后的 bundle 在当前 DSH Desktop 0.3.0-rc.4 会话中热加载：标题栏只出现一个交接按钮；弹窗可打开并显示实时模型/推理强度与上下文选项，Esc 可关闭。建新会话流程此前用同一交接实现做过真实 DSH Desktop 验证，见 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 
 ## 数据与隐私
 
-- 不发起网络请求，不做分析或遥测。
-- 不新增对会话内容、凭据或文件的访问。
-- 本地状态：DSH Web 源下的 `localStorage['dsh.tabworkspace.v1']`（标签 id、顺序、激活 id）。清除该键即可重置标签栏。
+- 不发起外部网络请求，不做分析或遥测；交接/会话记录请求只走 DSH 同源路由。
+- 标签相关功能不新增对消息内容的访问。只有在用户确认交接后才读取原会话记录，并把生成的交接提示发送给 DSH 的模型/会话服务；不复制凭据。
+- 本地状态：v0.4 上下文布局保存在 DSH Web 源的 `localStorage['dsh.tabworkspace.contexts.v1']`（根/子标签 id、顺序和激活选择）。旧的 `dsh.tabworkspace.v1` 不读不写。清除新键即可重置 v0.4 布局。
 - 运行圆环只读取 DSH 内存中的会话 `running` 事实及当前会话的子智能体目录；活动不落盘，也不为判断运行而读取消息正文。
 - 新建终端 / 浏览器标签复用 DSH 自己的终端/浏览器渲染器与服务；每个实例注册一个有效的 main 面板，不增加网络请求或标签栏存储键。
 - 图标来自已安装的 DSH 插件；每个图标都有错误边界保护。
@@ -154,7 +166,8 @@ npm run build
 
 ## 已知限制
 
-- **同一个全局面板只有一个标签**：DSH 的 keyed `main` 槽位是单实例，不支持重复打开同一面板。
+- **交给其他智能体（v0.4 候选）**当前只打开聊天新会话：Figma 概念稿中的 Fast 开关与「打开方式：终端」未实现。目标列表来自 DSH 实时模型目录；会话记录路径来自 DSH 的 Markdown 导出路由，若路由不可用，弹窗会显示错误并保持原会话不变。
+- **同一个全局面板只有一个标签**：DSH 的 keyed `main` 槽位是单实例，不支持重复打开同一面板。下方其余限制暂仍描述已发布的 v0.3 基线；v0.4 的布局模型见 v0.4 文档。
 - **对话是单个固定标签**，跟随当前会话；不是每个会话一个标签的会话管理器。运行中指示只覆盖当前会话及其目录树中可到达的子智能体；不会推断任意第三方全局面板内部是否在忙。DSH 状态表可靠建立主会话的 running 基线；冷加载后若只有未保留的子智能体在跑，在 DSH 发出状态事件前可能暂不显示，因为 catalog/回退行不建立 Host running 状态。
 - 切换仍走 DSH 原生主面板挂载：面板隐藏时是否保留内部状态由该面板决定，部分内置页面可能重新挂载；使用自管常驻层的访客类插件保持原行为。
 - 暂无标签组、除固定「对话」外的额外固定标签或跨窗口拖拽。重新打开历史仅保存在当前运行内存中，最多 25 条。
@@ -168,12 +181,12 @@ npm run build
 ```sh
 npm ci
 npm run build     # 把 src/ 打包成 client.js（该产物提交进仓库）
-npm test          # node:test 状态/控制器/布局/bundle + React/jsdom UI 测试
+npm test          # node:test 状态/控制器/布局/bundle/handoff + React/jsdom UI 测试
 npm run check     # 包与仓库就绪检查
 npm run verify    # build + test + check
 ```
 
-请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。
+请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。v0.4 候选当前通过 **72 项自动化测试**（原 54 项 + 迁移的 18 项 handoff 测试），`npm run verify` 包含构建与仓库检查。交接细节见 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 
 ## 贡献、安全与许可证
 

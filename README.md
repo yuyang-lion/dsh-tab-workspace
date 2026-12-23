@@ -5,18 +5,18 @@
 [![CI](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/yuyang-lion/dsh-tab-workspace/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Browser-style tabs for DeepSeek Harness (DSH) global panels.**
+**Context-scoped tabs and agent handoff for DeepSeek Harness (DSH).**
 
 ![DSH tab strip](assets/tab-bar.png)
 
 DSH normally swaps one global panel into the main content area at a time. Tab Workspace adds a compact tab strip above that area: click several left-sidebar menus and each becomes a tab you can return to, close, or add from a `+` picker.
 
-> **v0.4.0 development candidate (2026-12-22):** this branch implements **context-scoped tabs** for each left-sidebar menu and conversation, scoped `+` children, and integration with DSH's native conversation header action slot. It is committed to source control but **not published or released**; npm **0.3.0** remains `latest`, and the legacy feature descriptions below describe the published global-tab behavior. See [v0.4 implementation notes](docs/v0.4/IMPLEMENTATION-NOTES.md) for scope, local evidence and remaining release gaps.
+> **v0.4.0 development candidate (2026-12-23):** this branch implements **context-scoped tabs** for each left-sidebar menu and conversation, scoped `+` children, DSH's native conversation header action slot, and the merged **Hand off to another agent** flow. It is committed to source control but **not published or released**; npm **0.3.0** remains `latest`, and the legacy feature descriptions below describe the published global-tab behavior. See the [v0.4 implementation notes](docs/v0.4/IMPLEMENTATION-NOTES.md) for scope, evidence and remaining release gaps.
 
 ## Status
 
 - **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
-- **v0.4.0 development candidate** (December 2026) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. **54/54** automated tests pass. Source, docs and design prototypes are committed here, but the npm package has **not** been bumped or published, and several Desktop/upgrade checks remain open. The later **07 · Hand off to another agent** Figma prototype is design-only and not implemented.
+- **v0.4.0 development candidate** (December 2026) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. The former standalone **dsh-agent-handoff** plugin is now merged into this package: its header action, model/effort picker, Latest state / Full record context modes and new-session flow are included. **72/72** automated tests pass. Source, docs and design prototypes are committed here, but the npm package has **not** been bumped or published, and several Desktop/upgrade checks remain open.
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests), is published on npm as `latest` with SLSA provenance, and was installed by exact version in a fresh isolated DSH Web profile where the tab bar loaded in Chromium. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace` (current `latest`: 0.3.0). You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -41,9 +41,18 @@ The latest product prototype changes tab ownership from one global strip to **on
 
 [![Context-scoped tabs interaction states](docs/assets/context-scoped-tabs-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)
 
-### Hand off to another agent — v0.4 Figma prototype
+### Hand off to another agent
 
-**Hand off to another agent** is the next workflow in the same Figma file: [07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) (v0.1, 2026-12-21). A blue exchange icon on the conversation header opens a dialog that starts the current work in a new, independent agent session while the original conversation stays unchanged. **This is a Figma prototype only**; the handoff runtime has not been implemented in the repository.
+**Hand off to another agent** is now part of this v0.4 candidate (merged from the former standalone `dsh-agent-handoff` plugin). A borderless 16×16 blue exchange-arrow button at the far right of the native conversation header opens a modal. Choose an available agent/model from DSH's live model directory, adjust its reasoning effort, choose **Latest state (recommended)** or **Full record**, and click **Start session**. The plugin creates a new session in the same workspace, selects the model and effort, sends the handoff context as the first prompt, and opens the new page; the original session is not modified.
+
+The new session title is intentionally left to DSH's automatic summary title provider (not renamed to the model name); a host route retries the summary if the first attempt falls back. See [the full handoff implementation guide](docs/AGENT-HANDOFF.md) for data sources, screenshots, tests and limits.
+
+![Handoff dialog](docs/assets/handoff/handoff-dialog.webp)
+![New session created from latest state](docs/assets/handoff/latest-state-session.webp)
+
+**Implemented scope vs. the initial Figma concept:** the merged build follows the 07 context flow, but the final trigger uses the borderless v0.2 arrow from Figma page **08 · 提案 · 交接图标精简**. The prototype's **Fast** switch and **opening in Terminal** option are not implemented in this release; this build opens a new Chat session only. The 07 frames below remain the product concept for the flow and copy adjustments.
+
+#### Initial Figma concept (07A–07E)
 
 - **07A · Entry** — a blue circular double-arrow icon on the right of the native conversation header; its hover label is “交给其他智能体”.
 - **07B · Default dialog** — the “交给其他智能体” modal shows the source conversation and “只读交接当前工作区与最新进展 · 原会话保持不变”. It offers target agent, context and opening mode, with Cancel / Start session.
@@ -68,9 +77,9 @@ The latest product prototype changes tab ownership from one global strip to **on
   <br><sub><b>07E</b> Confirmed: new agent, new page, original conversation unchanged</sub>
 </p>
 
-All five images above are exported from the Figma frames (07A–07E) and stored under `docs/assets/`. The product rationale, proposed requirements and acceptance rules are in the [PRD](docs/v0.4/PRD.md) and [SPEC](docs/v0.4/SPEC.md); the Figma page remains the editable source of truth.
+All five concept images above are exported from the Figma frames (07A–07E) and stored under `docs/assets/`. The product rationale, proposed requirements and acceptance rules are in the [v0.4 PRD](docs/v0.4/PRD.md) and [v0.4 SPEC](docs/v0.4/SPEC.md); the implementation deltas are recorded in the PRD §13.5 and SPEC §11.6.
 
-For the v0.4 context-scoped design and handoff prototype, read the [v0.4 PRD](docs/v0.4/PRD.md) and [v0.4 SPEC](docs/v0.4/SPEC.md). The earlier published 0.3.0 baseline remains in the [current PRD](docs/PRD.md) and [current SPEC](docs/SPEC.md).
+For the v0.4 context-scoped design and handoff implementation, read the [v0.4 PRD](docs/v0.4/PRD.md) and [v0.4 SPEC](docs/v0.4/SPEC.md). The earlier published 0.3.0 baseline remains in the [current PRD](docs/PRD.md) and [current SPEC](docs/SPEC.md).
 
 ## Features
 
@@ -86,7 +95,8 @@ For the v0.4 context-scoped design and handoff prototype, read the [v0.4 PRD](do
 - **Local persistence** — open tabs and the last active tab are stored locally and restored after a DSH restart when those panels are still registered.
 - **Keyboard support** — on a focused tab: ArrowLeft / ArrowRight, Home, End; Delete / Backspace closes a closable tab. The `+` menu and tab context menus support Up/Down/Home/End and Escape.
 - **Fits the frame** — follows the DSH theme, re-aligns on window resize and sidebar/right-bar changes, handles macOS window controls, and respects reduced motion.
-- **No network, no telemetry.**
+- **Hand off to another agent (v0.4 candidate)** — a borderless blue arrow button in the conversation header opens a model/effort/context dialog. Start session creates a new session in the same workspace, sends a generated “Latest state” or “Full record” handoff prompt and opens it; the source session stays unchanged. The new session’s title is left to DSH’s context-summary provider.
+- **No external network requests, no telemetry.**
 
 ## Install
 
@@ -121,15 +131,15 @@ After installation, the tab strip appears above the main content area. No extra 
 - Use **+** to choose another panel from the picker. Pickers show an “Open” marker for panels that already have a tab; choosing one simply switches to it.
 - Use **+ → New terminal** (the small caret chooses a Shell) or **+ → New browser** to add a native **终端 / Terminal** or **浏览器 / Browser** tab directly to this top strip. Its real interface appears in the central content area: type into the terminal, or enter a URL in the browser toolbar. You can switch away and back, reorder or close it like another tab; closing releases its DSH resources. Native tabs are live-only and do not enter reload persistence or Reopen history. The Browser item appears only when DSH enables that sidebar; from a global-panel tab the new tab is appended without switching back to Chat.
 - Open tabs and the last active tab survive a DSH restart. Tabs whose panel is no longer registered are removed after startup.
+- To hand a conversation to another agent, click the blue exchange-arrow button at the right edge of the conversation header, choose a target model and reasoning effort, choose **Latest state (recommended)** or **Full record**, then click **Start session**. The new session opens in the same workspace; the original stays unchanged.
 
 ## How it works
 
-- One client-side UI plugin contributes a single `shell.overlay` entry. It observes `ctx.layout.panelInfo` and calls DSH's own `ctx.layout.selectPanel()` when a tab is clicked — it never replaces DSH's layout or other plugins' main panels.
-- The strip reserves its 36 px height at the top of the main content column. Layout discovery is defensive and retries until DSH's frame is ready.
-- Tab titles and icons come from `sidebar.panellist` registrations; a registered main panel without a sidebar row falls back to its id and a generic icon.
-- State lives in `localStorage` under `dsh.tabworkspace.v1` and contains only panel ids, order, and the active id.
-- Build: [scripts/build.mjs](scripts/build.mjs) bundles [src/](src/) with esbuild into the DSH module-table artifact [client.js](client.js). React stays external and comes from DSH's module table.
-- More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- One client plugin has two UI families: context-scoped tabs (`src/controller.js`, `src/state.js`, `src/view.js`; `shell.overlay` + `conversation.session.header.actions`) and handoff (`src/handoff/`; `conversation.session.header.utilities`), composed in [src/index.js](src/index.js) with a shared `inject` list.
+- It calls DSH's own `ctx.layout.selectPanel()`, sidebar panel metadata, `ctx.modelDirectories.directoryFor(sessionId)` and session APIs through guarded calls; it never replaces DSH's layout or other plugins' main panels. The tab strip reserves its 36 px height at the top of the main content column.
+- Context layout is stored locally under `dsh.tabworkspace.contexts.v1`; the legacy v0.3 key `dsh.tabworkspace.v1` is not read or rewritten. Tab titles and icons come from `sidebar.panellist` registrations.
+- Handoff reads the live model directory, DSH's session Markdown export and the source event window only after the user starts a handoff. `src/handoff/handoff.js` creates the new session, selects the model/effort, sends the generated first prompt and opens the page. The host companion [index.js](index.js) adds an owner-authenticated `/api/dsh-tab-workspace/handoff-title-refresh` route that retries DSH's own context-summary title when the first attempt leaves a fallback.
+- Build: [scripts/build.mjs](scripts/build.mjs) bundles src/index.js (JSX + CSS) with esbuild into the DSH module-table artifact [client.js](client.js); React and react-dom stay external. More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/v0.4/IMPLEMENTATION-NOTES.md](docs/v0.4/IMPLEMENTATION-NOTES.md) and [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md).
 
 ## Compatibility
 
@@ -140,13 +150,15 @@ After installation, the tab strip appears above the main content area. No extra 
 | Windows/Linux Desktop; other DSH Web browsers and OSes | Not tested yet |
 | Other DSH versions | Not tested; the manifest declares `engines.dsh: ^0.3.0-rc.4` |
 
-The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`, `ctx.sessions.list`, `ctx.uiSession.sessionStatus`, `ctx.sidebarRight`, `ctx.sidebarRightTabs`, `ctx.shortcuts`); terminal Shell discovery also reads optional `ctx.webTerminals`. A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
+The plugin depends on DSH client extension points including `shell.overlay`, `ctx.slots`, `ctx.layout.panelInfo`, `ctx.layout.selectPanel`, `ctx.sessions.list`, `ctx.uiSession.sessionStatus`, `ctx.sidebarRight`, `ctx.sidebarRightTabs`, `ctx.shortcuts`, `ctx.uiWorkspace` and `ctx.modelDirectories`; terminal Shell discovery also reads optional `ctx.webTerminals`. Handoff additionally uses DSH’s session Markdown export (`api/session.markdown`) and host services (webServer, sessionTitle, sessions). A future DSH change could require an update. Run the checklist in [docs/VERIFICATION.md](docs/VERIFICATION.md) against new DSH candidates.
+
+On 2026-12-23, the merged bundle hot-reloaded in the current DSH Desktop 0.3.0-rc.4 session: the single header handoff button was present, its dialog opened with the live model/reasoning and context fields, and Escape closed it. The create-session flow was previously verified in real DSH Desktop with the same handoff implementation; see [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md).
 
 ## Data and privacy
 
-- No network requests, analytics, or telemetry.
-- No access to conversation content, credentials, or files is added by this plugin.
-- Local state: `dsh.tabworkspace.v1` in the DSH Web origin's `localStorage` (tab ids, order, active id). Clear it to reset the tab strip.
+- No external network requests, analytics, or telemetry; handoff/transcript calls use DSH’s same-origin routes.
+- Tab features add no access to message content. Only after the user confirms a handoff does the handoff flow read the source transcript and send a generated prompt to DSH’s model/session service; credentials are not copied.
+- Local state: context layouts live under `dsh.tabworkspace.contexts.v1` in the DSH Web origin’s `localStorage` (root/child ids, order and active selection). The legacy `dsh.tabworkspace.v1` key is not read or rewritten. Clear the new key to reset the v0.4 layouts.
 - The running ring reads DSH’s in-memory session `running` facts and the current session’s subagent catalog. Activity is not persisted, and no message content is read for it.
 - Native terminal/browser tabs delegate their bodies to DSH's own terminal/browser renderers and services. The plugin registers a live main panel per occurrence; no network request or tab-workspace storage key is added for them.
 - Icons are rendered from already-installed DSH plugins; each icon is guarded by an error boundary.
@@ -154,7 +166,8 @@ The plugin depends on DSH client extension points (`shell.overlay`, `ctx.slots`,
 
 ## Known limitations
 
-- **One tab per global panel.** DSH's keyed `main` slot is single-instance; two tabs for the same panel are not supported.
+- **Handoff (v0.4 candidate)** opens a new Chat session only: the Figma concept’s Fast switch and Terminal opening mode are not implemented. The target list is DSH’s live model directory; the session-record path comes from DSH’s Markdown export route. If that route is unavailable the dialog reports the error and leaves the original session unchanged.
+- **One tab per global panel.** DSH's keyed `main` slot is single-instance; two tabs for the same panel are not supported. The bullets below otherwise describe the published v0.3 baseline; see the v0.4 docs for the candidate layout model.
 - **Chat is one pinned tab** following the current session. This is not a per-session tab manager. The running indicator covers only the current conversation and reachable subagents in its catalog tree; it does not infer activity inside arbitrary third-party global panels. DSH’s status table reliably baselines the main session; after a cold reload a child-only run can stay unmarked until DSH sends its status event, since catalog fallback rows do not establish Host running state.
 - DSH's native main-panel mount is still used for switching. Whether a panel keeps its internal state while hidden depends on that panel; some built-in pages may remount. Plugins that use their own persistent guest layer keep working as before.
 - No tab groups, extra tab pinning beyond the pinned Chat tab, or cross-window dragging. Reopen history is in memory for the current runtime and is capped at 25 entries.
@@ -168,12 +181,12 @@ Requires Node.js 20 or newer.
 ```sh
 npm ci
 npm run build     # bundle src/ → client.js (committed artifact)
-npm test          # node:test state/controller/layout/bundle + React/jsdom UI tests
+npm test          # node:test state/controller/layout/bundle/handoff + React/jsdom UI tests
 npm run check     # package/repository readiness checks
 npm run verify    # build + test + check
 ```
 
-Edit files in [src/](src/); [client.js](client.js) is generated by the build — do not hand-edit it.
+Edit files in [src/](src/); [client.js](client.js) is generated by the build — do not hand-edit it. The v0.4 candidate currently passes **72 automated tests** (54 existing + 18 migrated handoff tests), including `npm run verify` build and repository checks. Detailed handoff notes: [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md).
 
 ## Contributing, security and license
 

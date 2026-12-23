@@ -1,17 +1,17 @@
-# 产品需求文档（PRD）— v0.4 上下文标签工作区与「交给其他智能体」原型
+# 产品需求文档（PRD）— v0.4 上下文标签工作区与「交给其他智能体」
 
 | 项目 | 内容 |
 |---|---|
-| 文档状态 | 上下文标签：**已实现为开发候选版，已提交源码仓库、未发布**；交给其他智能体：**仅 Figma 原型、未实现**（2026-12-22） |
+| 文档状态 | 上下文标签与交接主流程：**已合并实现为开发候选版，已提交源码仓库、未发布**；Fast 开关与终端打开方式仍是原型项（2026-12-23） |
 | 产品 | DSH Tab Workspace（npm：`dsh-tab-workspace`） |
 | 目标基线 | 已发布 v0.3.0；下一规划版本 v0.4.0 |
 | 产品归属 | DeepSeek Harness（DSH）客户端 UI 插件，作者 `yuyang-lion` |
-| 设计来源 | [Figma · 06 提案 · 标签跟随左侧上下文](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（已实现为候选）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)（v0.1，2026-12-21，仅原型） |
+| 设计来源 | [Figma · 06 提案 · 标签跟随左侧上下文](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（已实现为候选）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)（v0.1，2026-12-21，原始概念）；原 `dsh-agent-handoff@0.1.0` 实现已合并入本包，最终入口图标来自 Figma 08 v0.2 |
 | 配套文档 | [SPEC](SPEC.md) · [DEVELOPMENT-PLAN](DEVELOPMENT-PLAN.md) · [TEST-PLAN](TEST-PLAN.md) · [RISK-ASSESSMENT](RISK-ASSESSMENT.md) · [文档索引](README.md) |
 
 > 本文回答「为什么做、做给谁、目标是什么、验收什么」。数据模型、状态转换、视觉/无障碍细节、宿主适配和降级契约见 [SPEC.md](SPEC.md)。
 
-> 截至 2026-12-22，§1–§12 的上下文标签行为已在当前源码中实现并通过 54/54 自动化测试；这不等同于产品已发布或发布清单已全部验收。实际覆盖范围、未测链路和证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。§13 的「交给其他智能体」是随后补充的 Figma 产品原型，**尚未实现**。产品原型快照：[上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png)、[交给其他智能体 · Figma 07A–07E](../assets/handoff-07b-default.png)（完整五张见 §13）。
+> 截至 2026-12-23，§1–§12 的上下文标签行为和 §13 的交接主流程已在当前源码中实现，合并后 `npm run verify` 通过 **72/72** 自动化测试；这不等于产品已发布或发布清单已全部验收，实际覆盖、未测链路与证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md) 与 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。§13 原型中的 Fast 开关与终端打开方式**未实现**，详见 §13.5。产品快照：[上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png)、[交给其他智能体 · Figma 07A–07E](../assets/handoff-07b-default.png)（完整五张见 §13）。
 
 ## 1. 产品摘要
 
@@ -177,9 +177,10 @@ DSH Tab Workspace 是 DSH 的客户端标签增强插件。v0.3 的模型把左�
 - [RISK-ASSESSMENT.md](RISK-ASSESSMENT.md) — 风险登记与残余风险
 - 当前基线：[VERIFICATION.md](../VERIFICATION.md)、[COMPATIBILITY.md](../COMPATIBILITY.md)、[PUBLISHING.md](../PUBLISHING.md)
 
-## 13. 延伸原型：交给其他智能体（仅原型，未实现）
+## 13. 交给其他智能体（已合并实现；Fast 与终端模式仍为原型）
 
-> **状态：Figma [07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21，DSH Desktop），仅产品原型。** 帧内明确标注 `PROTOTYPE ONLY · NO PRODUCTION CODE CHANGED`；本轮 54/54 测试与已提交源码不包含此运行时。
+> **状态（2026-12-23）：交接主流程已实现并合并入 `dsh-tab-workspace`。** 原独立插件 `dsh-agent-handoff@0.1.0` 的客户端源码并入 `src/handoff/`，宿主标题刷新路由并入 `index.js`；原独立 bundle 已从 desktop profile 移除。`npm run verify` 通过 72/72 测试（含迁移的 18 项交接测试）。
+> 下文的 Figma [07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21）仍是原始流程概念；最终入口图标来自 Figma 08 v0.2（无框 16×16 双箭头）。实际实现与剩余差异见 §13.5；完整交接实现说明见 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。
 > 仓库内真实导出：[07A 入口](../assets/handoff-07a-entry.png) · [07B 默认弹窗](../assets/handoff-07b-default.png) · [07C 智能体展开](../assets/handoff-07c-agent-picker.png) · [07D 上下文展开](../assets/handoff-07d-context-options.png) · [07E 确认后新会话](../assets/handoff-07e-new-session.png)。
 
 ### 13.1 用户问题与目标
@@ -200,7 +201,7 @@ DSH Tab Workspace 是 DSH 的客户端标签增强插件。v0.3 的模型把左�
 | US-H04 | 我希望它在新页面以聊天继续，或者换个终端继续；只想看看，不想立刻创建会话。 | 可选择「聊天 / 终端」；按「取消」不会创建会话或改变原会话；确认「开始会话」才进入 07E。 |
 | US-H05 | 交接完成后我还想回到原会话，并且不要丢原上下文。 | 新页面显示「已接手」与交接上下文卡片；原会话仍在侧栏并标注「原会话 · 不变」。 |
 
-### 13.3 下一步实现的功能需求（原型契约，非本轮交付）
+### 13.3 交接功能需求（来自原型；实际实现差异见 §13.5）
 
 | ID | 需求 | 来源 / 可观察验收 |
 |---|---|---|
@@ -217,4 +218,15 @@ DSH Tab Workspace 是 DSH 的客户端标签增强插件。v0.3 的模型把左�
 
 - **确认前无副作用：** 打开、搜索、切换智能体、切换上下文和取消均不创建会话、不改动原会话。
 - **可回看证据：** 按 07A→07B→07C→07D→07E 逐帧复现；只有「开始会话」产生新会话；新页面中应能核对上述四类交接信息及来源链接/路径。
-- **待补设计（实现前必须明确）：** 无可用智能体/模型配置加载失败/搜索无结果；交接进行中或失败的反馈；终端打开方式的结果页面；原会话仍在运行时的快照语义；工作区权限、跨工作区边界与审批；长会话「完整记录」的截断/额度上限；无障碍焦点、Esc/键盘路径及文案。Figma 07 未画这些状态，本节不虚构其行为。详见 [SPEC §11](SPEC.md#11-交给其他智能体原型契约未实现)。
+- **实现已补齐 / 仍未定义：** 合并后的实现已覆盖模型加载失败/重试、搜索无结果、无可用模型、无当前工作区、创建/读取失败提示、Esc 与遮罩关闭（提交期间不关闭）。尚未实现或仍需确认：终端打开方式的结果页、交接中状态、原会话运行时的快照语义、跨工作区边界与审批、完整记录的截断/额度上限、屏幕阅读器与完整键盘路径。详见 [SPEC §11.6](SPEC.md) 与 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。
+
+### 13.5 实现现状与原型差异（2026-12-23）
+
+已合并 `dsh-agent-handoff@0.1.0` 的实现并保留其行为：
+
+- **入口与服务端：** 会话标题栏第二行最右端注册 `conversation.session.header.utilities` 无框蓝色双箭头（Figma 08 v0.2，16×16，`#2E5BC2`）；hover/按下/焦点有独立状态。宿主 [`index.js`](../../index.js) 注册需所有者鉴权 + 插件自定义 header 的 `POST /api/dsh-tab-workspace/handoff-title-refresh`，用于摘要标题重试。
+- **选择器：** 使用真实 `ctx.modelDirectories.directoryFor(sessionId)` 的 `groups`，支持搜索和模型分组，显示模型名称/id 与该模型 `reasoning.efforts`；默认选中源会话的模型与强度。
+- **上下文：** 「最新状态（推荐）」仅取最新真实用户指令 + 最新可见 assistant 文本 + 当前工作区名称/路径 + 原会话记录路径（忽略 runtime-context/skill 注入与 reasoning/tool 文本）；「完整记录」读取 DSH 的会话 Markdown 导出并嵌入交接首条消息。
+- **开始会话：** 创建当前工作区的新会话 → `directory.select` 切换模型/强度 → 发送交接提示 → 打开新会话。不调用显式重命名，让 DSH 的自动上下文摘要服务命名；若首次断在 fallback，后台调用 title-refresh 重试最多三次。原会话不被修改。弹窗在失败时保留并显示错误；Esc/点击遮罩/关闭按钮可关闭，提交期间禁用。
+- **不含在已实现范围的原型项：** Fast 开关与「打开方式：终端」未实现，当前只能开聊天新会话；弹窗没有「打开方式」字段。07E 的「已接手」静态卡片也不是独立 UI，功能等价结果是新会话首条交接提示包含最近指令、最新进展、当前工作区与记录路径（完整记录模式为完整历史）。原 07 的蓝色圆底入口改用了 08 v0.2 无框图标。
+- **证据：** 合并后 `npm run verify` 72/72（含迁移的 18 项交接测试）；2026-12-23 在当前 DSH Desktop 0.3.0-rc.4 热加载合并 bundle 后确认唯一的交接按钮、真实模型/推理强度弹窗与上下文选项，Esc 可关闭。历史实机验证与数据细节见 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。

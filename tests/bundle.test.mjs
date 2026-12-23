@@ -10,7 +10,7 @@ test('built client registers a module-table factory under the public package nam
   const definition = loadBundle(); assert.equal(definition.id, 'dsh-tab-workspace'); assert.equal(typeof definition.factory, 'function');
   const plugin = definition.factory(function (id) { if (id === 'react') return minimalReact(); if (id === 'react-dom') return { createPortal(node) { return node; } }; throw new Error('unexpected external import: ' + id); });
   assert.equal(typeof plugin.apply, 'function');
-  assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts']);
+  assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories']);
 });
 
 test('apply registers the overlay and the native conversation header action group using one runtime', () => {
@@ -29,12 +29,12 @@ test('apply registers the overlay and the native conversation header action grou
     }
   };
   plugin.apply(ctx);
-  assert.equal(dictionaries, 1);
-  assert.deepEqual(injections, ['shell.overlay', 'conversation.session.header.actions']);
-  assert.deepEqual(registered.map(r => r.options.name), ['shell.overlay', 'conversation.session.header.actions']);
-  assert.equal(registered[0].options.id, 'tab-workspace-bar'); assert.equal(registered[1].options.id, 'tab-workspace-context-actions');
-  assert.equal(registered[0].options.locale, 'tabWorkspace'); assert.equal(registered[1].options.locale, 'tabWorkspace');
-  assert.equal(registered[1].options.order, 100);
+  assert.equal(dictionaries, 2);
+  assert.deepEqual(injections, ['shell.overlay', 'conversation.session.header.actions', 'conversation.session.header.utilities']);
+  assert.deepEqual(registered.map(r => r.options.name), ['shell.overlay', 'conversation.session.header.actions', 'conversation.session.header.utilities']);
+  assert.equal(registered[0].options.id, 'tab-workspace-bar'); assert.equal(registered[1].options.id, 'tab-workspace-context-actions'); assert.equal(registered[2].options.id, 'tab-workspace-handoff-action');
+  assert.equal(registered[0].options.locale, 'tabWorkspace'); assert.equal(registered[1].options.locale, 'tabWorkspace'); assert.equal(registered[2].options.locale, 'tabWorkspaceHandoff');
+  assert.equal(registered[1].options.order, 100); assert.equal(registered[2].options.order, 100);
   const overlayProps = registered[0].options.inject(); const headerProps = registered[1].options.inject('session-main');
   assert.equal(typeof overlayProps.tabWorkspaceRuntime.subscribe, 'function');
   assert.equal(overlayProps.tabWorkspaceRuntime, headerProps.tabWorkspaceRuntime); assert.equal(headerProps.sessionId, 'session-main');

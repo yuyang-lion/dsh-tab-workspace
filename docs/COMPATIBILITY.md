@@ -1,8 +1,10 @@
 # Compatibility
 
-Latest verification date: 2026-12-20 (published v0.3.0 + prior unreleased increment).
+Latest verification date: 2026-12-23 (merged v0.4 candidate; still unpublished — npm latest is v0.3.0).
 
-> **Local uncommitted v0.4 candidate (2026-12-21, NOT released):** context-scoped tabs and the native conversation header action slot were exercised on DSH **0.3.0-rc.4**, macOS: Web/Chromium in one disposable profile (strip, native tabs, logical highlight) and DSH Desktop in the user's refreshed real non-empty conversation (native header `+` opened the portaled picker visibly beyond the header; secondary nav without 对话). Desktop picker-item selection/chips/root-return and native tabs, other OS/browser, and the next-release compatibility matrix are not verified. Existing `engines.dsh` (`^0.3.0-rc.4`) is unchanged and no GitHub CI/release occurred. See [IMPLEMENTATION-NOTES.md](v0.4/IMPLEMENTATION-NOTES.md) and [VERIFICATION.md](VERIFICATION.md). The table below remains the historical record for published code until the candidate is released.
+> **Merged v0.4 candidate (2026-12-23, NOT released):** the former standalone `dsh-agent-handoff` was merged into `dsh-tab-workspace`; `npm run verify` passes 72/72 and the merged bundle hot-reloaded in DSH Desktop 0.3.0-rc.4 with one handoff button, a live model/effort/context dialog, and Escape closing it. Prior real-session handoff creation is recorded in [AGENT-HANDOFF.md](AGENT-HANDOFF.md); the merge check did not create a session. No released npm package or new DSH version was tested. See [VERIFICATION.md](VERIFICATION.md).
+>
+> **Original context-tabs v0.4 candidate (2026-12-21; now committed, NOT released):** context-scoped tabs and the native conversation header action slot were exercised on DSH **0.3.0-rc.4**, macOS: Web/Chromium in one disposable profile (strip, native tabs, logical highlight) and DSH Desktop in the user's refreshed real non-empty conversation (native header `+` opened the portaled picker visibly beyond the header; secondary nav without 对话). Desktop picker-item selection/chips/root-return and native tabs, other OS/browser, and the next-release compatibility matrix are not verified. Existing `engines.dsh` (`^0.3.0-rc.4`) is unchanged and no GitHub CI/release occurred. See [IMPLEMENTATION-NOTES.md](v0.4/IMPLEMENTATION-NOTES.md) and [VERIFICATION.md](VERIFICATION.md). The table below remains the historical record for published code until the candidate is released.
 
 | DSH version | Surface | Status | Notes |
 |---|---|---|---|
@@ -16,6 +18,8 @@ Latest verification date: 2026-12-20 (published v0.3.0 + prior unreleased increm
 | Contract | Use |
 |---|---|
 | `shell.overlay` (root list slot) | Always-mounted tab bar plus reserved overlay placement |
+| `conversation.session.header.utilities` | Borderless handoff entry (Figma 08 v0.2) in the conversation header |
+| `ctx.uiWorkspace`, `ctx.modelDirectories.directoryFor(sessionId)` | Handoff creates/opens the new session in the current workspace and reads the live model directory |
 | `ctx.slots.entriesOfSlot('main')` / `ctx.slots.entriesOfSlot('sidebar.panellist')` | Panel availability, titles, icons, ordering |
 | `ctx.slots.subscribe('main' \| 'sidebar.panellist', …)` | Refresh metadata and prune unregistered tabs |
 | `ctx.layout.panelInfo.getSnapshot().activePanelId` / `.subscribe(…)` | Mirror DSH selection into tabs |

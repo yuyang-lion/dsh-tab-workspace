@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Content tab workspace",
-    "description": "Browser-style tabs for DeepSeek Harness global panels: open left-sidebar panels as tabs, switch or close them, add panels or native New terminal / New browser tabs from +, use the keyboard, keep open tabs across restarts, and show a spinning indicator on Chat while the current conversation or its subagents are running."
+    "description": "Context-scoped tabs and agent handoff for DeepSeek Harness: manage work tabs per left-sidebar menu or conversation with native terminal/browser children, and hand off the current work to another available model in a new independent session in the same workspace."
   }
 }

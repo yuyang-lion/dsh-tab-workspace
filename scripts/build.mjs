@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Build script: bundles src/index.js into the DSH Web client module-table
- * format at ./client.js. Only React stays external (provided by DSH's module
- * table); everything else is inlined so the package has no runtime installs.
+ * Build script: bundles src/index.js (tab workspace + handoff UI) into the DSH
+ * Web client module-table format at ./client.js. React and react-dom stay
+ * external (provided by DSH's module table); everything else is inlined so the
+ * package has no runtime installs.
  */
 import { build } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -21,6 +22,9 @@ const result = await build({
   format: 'cjs',
   platform: 'browser',
   target: ['chrome114'],
+  jsx: 'transform',
+  jsxFactory: 'React.createElement',
+  jsxFragment: 'React.Fragment',
   external: ['react', 'react-dom'],
   loader: { '.css': 'text' },
   minify: true,

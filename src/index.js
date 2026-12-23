@@ -8,8 +8,9 @@
 import { createTabWorkspaceRuntime } from './controller.js';
 import { NS, zh, en } from './i18n.js';
 import { TabWorkspaceSlot, ConversationHeaderActions } from './view.js';
+import { apply as applyHandoffClient } from './handoff/client.jsx';
 
-export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts'];
+export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories'];
 
 /** @param {any} ctx */
 export function apply(ctx) {
@@ -41,5 +42,10 @@ export function apply(ctx) {
     }); }, 'tab-workspace: conversation header actions');
   } catch (error) {
     try { console.warn('[dsh-tab-workspace] some slot contributions unavailable', error); } catch (ignored) {}
+  }
+  try {
+    applyHandoffClient(ctx);
+  } catch (error) {
+    try { console.warn('[dsh-tab-workspace] handoff UI unavailable', error); } catch (ignored) {}
   }
 }

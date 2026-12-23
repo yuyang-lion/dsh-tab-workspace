@@ -1,16 +1,16 @@
-# 功能、交互与宿主兼容规范（SPEC）— v0.4 上下文标签工作区与「交给其他智能体」原型
+# 功能、交互与宿主兼容规范（SPEC）— v0.4 上下文标签工作区与「交给其他智能体」
 
 | 项目 | 内容 |
 |---|---|
-| 规范状态 | 上下文标签：**开发候选版已实现并提交源码仓库**；交给其他智能体：**§11 仅 Figma 原型、未实现**。目标版本 v0.4.0，未发布（2026-12-22） |
+| 规范状态 | 上下文标签与交接主流程：**已合并实现为开发候选版，已提交源码仓库、未发布**；Fast 开关/终端打开方式仍为原型项（2026-12-23） |
 | 产品背景 | [PRD.md](PRD.md) · [README 中的默认决定 D-01…D-05](README.md) |
-| 视觉来源 | [Figma · 06 提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（上下文标签）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（§11，仅原型） |
-| 当前基线 | npm v0.3.0 已发布；当前源码为未发布的 v0.4.0 开发候选（54/54 自动化测试）。§11 的交接原型尚无生产代码 |
+| 视觉来源 | [Figma · 06 提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（上下文标签）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（原始流程概念）与 Figma 08 v0.2 最终无框入口图标；实际差异见 §11.6 |
+| 当前基线 | npm v0.3.0 已发布；当前源码为未发布的 v0.4.0 开发候选（72/72 自动化测试，含 18 项交接测试）；§11 交接主流程已实现 |
 | 验证 | [TEST-PLAN.md](TEST-PLAN.md) · [RISK-ASSESSMENT.md](RISK-ASSESSMENT.md) |
 
 **规范用词**：MUST = 发布硬要求；SHOULD = 除非有记录的原因，否则必须；MAY = 可选。
 
-> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。§1–§10 的上下文标签核心已实现，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。**§11 的「交给其他智能体」仅为 2026-12-21 Figma 原型，未实现、未纳入 54/54 测试或本轮发布门槛。** 原型快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交接 07A–07E](../assets/handoff-07b-default.png)。
+> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。§1–§10 的上下文标签核心已实现，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。**§11 的交接主流程已于 2026-12-23 合并实现并纳入 72/72 测试；Fast 开关、终端打开方式和 07 早期入口外观未实现（见 §11.6），不能把原型图当作全部已实现。** 快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交接 07A–07E](../assets/handoff-07b-default.png)。
 
 ## 1. 范围与不变式
 
@@ -318,9 +318,9 @@ type WorkspaceState = {
 
 **Phase 0 退出时必须把实际 HostPort 映射、探测形状、失败模式、不能用私有接口替代的部分写入新文档（如 `HOST-COMPATIBILITY.md`）并关联本 SPEC。** 未完成此项前，不进入业务代码大改。
 
-## 11. 「交给其他智能体」原型契约（未实现）
+## 11. 「交给其他智能体」实现契约与原型差异（2026-12-23）
 
-**状态与边界：** 设计来源为 [Figma · 07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21，DSH Desktop），共 07A–07E 五帧，帧内标注 `PROTOTYPE ONLY · NO PRODUCTION CODE CHANGED`。**本节是后续实现的验收草案；当前源码没有交接入口、交接弹窗或交接会话运行时，54/54 测试不覆盖本节。** 原型图：[07A](../assets/handoff-07a-entry.png) · [07B](../assets/handoff-07b-default.png) · [07C](../assets/handoff-07c-agent-picker.png) · [07D](../assets/handoff-07d-context-options.png) · [07E](../assets/handoff-07e-new-session.png)。
+**状态与边界：** 设计来源为 [Figma · 07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21）及最终 Figma 08 v0.2 入口图标。**主流程已于 2026-12-23 从独立 `dsh-agent-handoff@0.1.0` 合并进本包**（`src/handoff/` 与宿主 `index.js`；`npm run verify` 72/72，其中交接 18 项）。下面的 11.1–11.5 首先保留原始 Figma 07 契约供追溯：其中 Fast、终端打开方式及 07 的圆底入口外观没有全部实现，**与原型冲突处以 §11.6、源码与测试为准**。原型图：[07A](../assets/handoff-07a-entry.png) · [07B](../assets/handoff-07b-default.png) · [07C](../assets/handoff-07c-agent-picker.png) · [07D](../assets/handoff-07d-context-options.png) · [07E](../assets/handoff-07e-new-session.png)。
 
 ### 11.1 状态与触发
 
@@ -361,9 +361,26 @@ type WorkspaceState = {
 - 入口为蓝色圆形双循环箭头（32×30 按钮、圆角 8、1px 边框；图标 12×12、描边约 1.35），位于会话标题栏右侧；悬浮/聚焦名称「交给其他智能体」。不得替换现有 `+` 或 PTC 控件。
 - 弹窗遮罩为中性变暗；卡片/选项遵守 DSH 原生字体与圆角层级，蓝色只表示交接和当前选择。
 
-### 11.5 无障碍与安全基线（原型未画，须在实现前补齐）
+### 11.5 无障碍与安全基线（实现验收基线）
 
 - 入口需可 Tab 聚焦、有可访问名称与 tooltip（hover/focus 等价），Enter/Space 打开弹窗。
 - 弹窗需 `role=dialog`/`aria-modal` 与可读标题，初始焦点进入第一字段或标题，Tab 焦点留在弹窗内，Esc/关闭恢复焦点到交接入口；展开列表的搜索、选项、推理强度与 Fast 必须可用键盘操作，选中状态向辅助技术播报。
 - 选择目标/上下文/打开方式时不得改变原会话；只有确认成功后才创建新会话。失败、无可用智能体、模型配置加载中、搜索无结果、额度或权限不足均须给出可读状态并允许取消（当前 Figma 未定义，见 PRD §13.4）。
 - 交接数据仅来自本地 DSH，不新增网络或遥测；不得把凭据、token 或未授权文件加入交接上下文。具体传递权限、终端打开结果（07 未画）、并发与审批边界需实现前补设计并经安全评审。
+
+### 11.6 实现映射与原型差异（2026-12-23）
+
+**已落地（合并自 `dsh-agent-handoff@0.1.0`）：**
+
+- **入口：** 注册 `conversation.session.header.utilities`，slot id `tab-workspace-handoff-action`，locale `tabWorkspaceHandoff`。入口为无框透明 32×30 点击区、`top:43px;right:24px`，图标是 16×16、1.5px 圆头圆角对称双箭头（`#2E5BC2`）；hover 为中性 `--dsw-alias-interactive-bg-hover` 底色，active 加深到 `#1F49A8`，焦点有可见描边；可选未读点仅在 `unread` prop 为真时出现（默认不显示）。这是 Figma 08 v0.2 的最终入口，不是 07 图的蓝色圆底方形按钮。
+- **弹窗：** 通过 `react-dom` Portal 挂到 `document.body`，`role=dialog`/`aria-modal`，源会话标题与工作区从实时 store 读取；关闭按钮/遮罩/Esc 关闭（busy 时忽略）。打开智能体选择器会加载 `ctx.modelDirectories.directoryFor(sessionId).load()`，支持按模型名称/id/提供方搜索；模型与推理强度来自实时模型目录，不写死 DeepSeek 或固定档位。选中项用 `aria-selected`/蓝色勾选标记。
+- **上下文：** 默认 `latest`（最新状态），可选 `full`（完整记录）。`latest` 只读取事件窗口内最新真实 `user/message`（`source.kind==="user"`，忽略 runtime-context/skill 注入）与最新含可见文本的 `assistant/message`，并加当前工作区 title/path 和原会话记录存放路径；`full` 使用 DSH 的 `api/session.markdown?sessionId=...` 导出把完整 Markdown 嵌入首条消息。记录路径从导出内容 `Session file:` fenced block 解析。
+- **开始会话：** 仅当存在当前工作区且选中有效模型时按钮可用；确认后取会话 Markdown、生成首条交接提示并调用 `launchHandoff`：`sessions.create({ workspaceId, agentPreset? })` → retain/ready → `modelDirectories.directoryFor(newId)` → `directory.select({provider,model,reasoningEffort?})` → `binding.session.prompt([{type:"text",text}], "queue")` → `uiWorkspace.openSession(newId)`，最后 release。没有调用 `session.rename`，让 DSH 自动摘要标题服务命名。读取/创建/发送失败时保持弹窗显示错误，原会话不动。
+- **标题刷新：** 打开新会话后客户端后台调用 `POST api/dsh-tab-workspace/handoff-title-refresh`，请求 header `x-dsh-tab-workspace-action: refresh-title`、JSON `{sessionId}`。宿主 `index.js` 只接受 owner + 该 header，会话不存在 404；若标题来源不是 fallback 则跳过（保护已生成摘要或用户手动标题），否则调用 `ctx.sessionTitle.refresh(session, signal)`，超时 20s、返回 503 summary_not_ready/504 summary_timed_out 等，客户端最多重试 3 次（默认间隔 1200ms）。
+- **测试与实机：** `tests/handoff-logic.test.mjs`、`tests/handoff-icon.test.mjs`、`tests/handoff-host.test.mjs` 共 18 项迁移并通过；`tests/bundle.test.mjs` 断言合并后 bundle 注册第三个 `conversation.session.header.utilities` slot、两个 locale namespace 与扩展后的 inject。合并后 `npm run verify` 72/72；2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 验证合并 bundle 热加载：唯一交接入口、打开后的真实模型/推理强度与上下文弹窗、Esc 关闭。建新会话的实机验证来自合并前同一交接实现，见 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)；本次合并没有新建真实会话。
+
+**与 07 原型相比的明确差异（不得声称已实现）：**
+
+- `Fast` 开关没有实现；推理强度只有模型 `reasoning.efforts` 提供的档位，没有硬编码七档。
+- 没有「打开方式：聊天 / 终端」字段；当前只创建聊天新会话（DSH 的 ModelSelection 不提供终端会话接口）。
+- 弹窗视觉不是 07 的带蓝色底/边框入口；最终设计以 08 v0.2 无框箭头为准。07 图中的来源/模型行、分组标记、免费通道徽标与「已接手」静态卡片是概念构图；实际 UI 等价功能使用顶部弹窗、真实模型目录和新会话首条交接提示。
