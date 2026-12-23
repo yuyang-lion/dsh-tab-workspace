@@ -6,7 +6,7 @@
 
 - 仓库：`dsh-tab-workspace`；当前 `HEAD` 见 `git log -1`（2026-12-23 交接合并基准为 `aec768a`，后续的版本/文档修复以最新提交为准）；工作区应保持干净。
 - npm `latest` 仍是已发布的 **0.3.0**。源包版本已 bump 到 **0.4.0 开发候选**（`package.json` 与 `package-lock.json`），但**未发布**，不要误认为已发版。
-- `npm run verify`：**72/72** 自动化测试通过 + repository checks（原 54 + 迁移的 handoff 18；2026-12-23 在 Node 22.22.1 复测）。
+- `npm run verify`：**74/74** 自动化测试通过 + repository checks（原 54 + 迁移的 handoff 18 + 新增合并后 UI 集成测试 2；2026-12-23 在 Node 22.22.1 复测）。
 - DSH Desktop 0.3.0-rc.4 运行实例已加载合并 bundle。当前 desktop profile 仅 `dsh-tab-workspace` active；原独立 `dsh-agent-handoff` bundle 已移除（旧目录仅作本机备份）。
 
 ## 已实现

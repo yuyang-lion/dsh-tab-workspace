@@ -5,12 +5,12 @@
 | 规范状态 | 上下文标签与交接主流程：**已合并实现为开发候选版，已提交源码仓库、未发布**；Fast 开关/终端打开方式仍为原型项（2026-12-23） |
 | 产品背景 | [PRD.md](PRD.md) · [README 中的默认决定 D-01…D-05](README.md) |
 | 视觉来源 | [Figma · 06 提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189)（上下文标签）；[Figma · 07 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（原始流程概念）与 Figma 08 v0.2 最终无框入口图标；实际差异见 §11.6 |
-| 当前基线 | npm v0.3.0 已发布；当前源码为未发布的 v0.4.0 开发候选（72/72 自动化测试，含 18 项交接测试）；§11 交接主流程已实现 |
+| 当前基线 | npm v0.3.0 已发布；当前源码为未发布的 v0.4.0 开发候选（74/74 自动化测试，含 20 项交接相关测试）；§11 交接主流程已实现 |
 | 验证 | [TEST-PLAN.md](TEST-PLAN.md) · [RISK-ASSESSMENT.md](RISK-ASSESSMENT.md) |
 
 **规范用词**：MUST = 发布硬要求；SHOULD = 除非有记录的原因，否则必须；MAY = 可选。
 
-> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。§1–§10 的上下文标签核心已实现，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。**§11 的交接主流程已于 2026-12-23 合并实现并纳入 72/72 测试；Fast 开关、终端打开方式和 07 早期入口外观未实现（见 §11.6），不能把原型图当作全部已实现。** 快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交接 07A–07E](../assets/handoff-07b-default.png)。
+> 本 SPEC 仍是发布验收契约，不能因源码已提交就推定所有 MUST 均已通过。§1–§10 的上下文标签核心已实现，但升级矩阵、部分 Desktop 原生路径和无障碍实机项仍开放；差距逐项记录在 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)。**§11 的交接主流程已于 2026-12-23 合并实现并纳入 74/74 测试；Fast 开关、终端打开方式和 07 早期入口外观未实现（见 §11.6），不能把原型图当作全部已实现。** 快照见 [上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png) 与 [交接 07A–07E](../assets/handoff-07b-default.png)。
 
 ## 1. 范围与不变式
 
@@ -314,13 +314,13 @@ type WorkspaceState = {
 | 侧栏点击来源 | 当前只从 layout 活动面板/会话推导，没有显式 left-nav 来源区分 | HostPort 必须提供；Phase 0 验证可行性，否则按 §8/§4.2 处理，不得猜 |
 | 会话头部 | Figma 06 最终稿确认根视图；v0.3 无原生头部深度集成 | HeaderIntegrationPort；最终样式需补「会话+子标签」稿（Q-04） |
 | 原生终端/浏览器生命周期 | 复用 DSH body、临时包装保活、内部 store 兜底 | 只能经不修改宿主对象的端口；无安全保活/挂载方式就不作为已支持能力发布 |
-| 测试基线 | 当前 60 项是对 v0.3/未发布增量；不覆盖 v0.4 语义和升级矩阵 | 新建 v0.4 测试套件；旧 60 保留历史意义，不能充当新功能验收证据 |
+| 测试基线（规划时快照） | 当时只有 v0.3/未发布增量的 60 项；v0.4 语义和升级矩阵尚未覆盖 | 当前候选已更新到 74/74（含交接与 UI 集成），旧 60 仅保留历史意义；升级矩阵仍需补齐 |
 
 **Phase 0 退出时必须把实际 HostPort 映射、探测形状、失败模式、不能用私有接口替代的部分写入新文档（如 `HOST-COMPATIBILITY.md`）并关联本 SPEC。** 未完成此项前，不进入业务代码大改。
 
 ## 11. 「交给其他智能体」实现契约与原型差异（2026-12-23）
 
-**状态与边界：** 设计来源为 [Figma · 07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21）及最终 Figma 08 v0.2 入口图标。**主流程已于 2026-12-23 从独立 `dsh-agent-handoff@0.1.0` 合并进本包**（`src/handoff/` 与宿主 `index.js`；`npm run verify` 72/72，其中交接 18 项）。下面的 11.1–11.5 首先保留原始 Figma 07 契约供追溯：其中 Fast、终端打开方式及 07 的圆底入口外观没有全部实现，**与原型冲突处以 §11.6、源码与测试为准**。原型图：[07A](../assets/handoff-07a-entry.png) · [07B](../assets/handoff-07b-default.png) · [07C](../assets/handoff-07c-agent-picker.png) · [07D](../assets/handoff-07d-context-options.png) · [07E](../assets/handoff-07e-new-session.png)。
+**状态与边界：** 设计来源为 [Figma · 07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21）及最终 Figma 08 v0.2 入口图标。**主流程已于 2026-12-23 从独立 `dsh-agent-handoff@0.1.0` 合并进本包**（`src/handoff/` 与宿主 `index.js`；`npm run verify` 74/74，其中交接相关 20 项（18 迁移 + 2 UI））。下面的 11.1–11.5 首先保留原始 Figma 07 契约供追溯：其中 Fast、终端打开方式及 07 的圆底入口外观没有全部实现，**与原型冲突处以 §11.6、源码与测试为准**。原型图：[07A](../assets/handoff-07a-entry.png) · [07B](../assets/handoff-07b-default.png) · [07C](../assets/handoff-07c-agent-picker.png) · [07D](../assets/handoff-07d-context-options.png) · [07E](../assets/handoff-07e-new-session.png)。
 
 ### 11.1 状态与触发
 
@@ -377,7 +377,7 @@ type WorkspaceState = {
 - **上下文：** 默认 `latest`（最新状态），可选 `full`（完整记录）。`latest` 只读取事件窗口内最新真实 `user/message`（`source.kind==="user"`，忽略 runtime-context/skill 注入）与最新含可见文本的 `assistant/message`，并加当前工作区 title/path 和原会话记录存放路径；`full` 使用 DSH 的 `api/session.markdown?sessionId=...` 导出把完整 Markdown 嵌入首条消息。记录路径从导出内容 `Session file:` fenced block 解析。
 - **开始会话：** 仅当存在当前工作区且选中有效模型时按钮可用；确认后取会话 Markdown、生成首条交接提示并调用 `launchHandoff`：`sessions.create({ workspaceId, agentPreset? })` → retain/ready → `modelDirectories.directoryFor(newId)` → `directory.select({provider,model,reasoningEffort?})` → `binding.session.prompt([{type:"text",text}], "queue")` → `uiWorkspace.openSession(newId)`，最后 release。没有调用 `session.rename`，让 DSH 自动摘要标题服务命名。读取/创建/发送失败时保持弹窗显示错误，原会话不动。
 - **标题刷新：** 打开新会话后客户端后台调用 `POST api/dsh-tab-workspace/handoff-title-refresh`，请求 header `x-dsh-tab-workspace-action: refresh-title`、JSON `{sessionId}`。宿主 `index.js` 只接受 owner + 该 header，会话不存在 404；若标题来源不是 fallback 则跳过（保护已生成摘要或用户手动标题），否则调用 `ctx.sessionTitle.refresh(session, signal)`，超时 20s、返回 503 summary_not_ready/504 summary_timed_out 等，客户端最多重试 3 次（默认间隔 1200ms）。
-- **测试与实机：** `tests/handoff-logic.test.mjs`、`tests/handoff-icon.test.mjs`、`tests/handoff-host.test.mjs` 共 18 项迁移并通过；`tests/bundle.test.mjs` 断言合并后 bundle 注册第三个 `conversation.session.header.utilities` slot、两个 locale namespace 与扩展后的 inject。合并后 `npm run verify` 72/72；2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 验证合并 bundle 热加载：唯一交接入口、打开后的真实模型/推理强度与上下文弹窗、Esc 关闭。同日隔离 DSH Web 0.3.0-rc.4 Chromium 的合并后实机冒烟用「最新状态」和「完整记录」各完成一次交接：新会话被创建并打开、选到 `opencode-go/deepseek-v4.1-flash`、交接首条消息含对应上下文、标题由 fallback 变成 provider 摘要；原会话保持存在且未改。证据见 [VERIFICATION.md](../VERIFICATION.md)。
+- **测试与实机：** `tests/handoff-logic.test.mjs`、`tests/handoff-icon.test.mjs`、`tests/handoff-host.test.mjs` 共 18 项迁移并通过，另新增 2 项合并后 bundle UI 集成测试（入口打开弹窗→Latest state / Full record→开始会话→模型选择/交接首条消息/title refresh 请求），`tests/view.test.mjs` 现有 17 项；`tests/bundle.test.mjs` 断言合并后 bundle 注册第三个 `conversation.session.header.utilities` slot、两个 locale namespace 与扩展后的 inject。合并后 `npm run verify` 74/74；2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 验证合并 bundle 热加载：唯一交接入口、打开后的真实模型/推理强度与上下文弹窗、Esc 关闭。同日隔离 DSH Web 0.3.0-rc.4 Chromium 的合并后实机冒烟用「最新状态」和「完整记录」各完成一次交接：新会话被创建并打开、选到 `opencode-go/deepseek-v4.1-flash`、交接首条消息含对应上下文、标题由 fallback 变成 provider 摘要；原会话保持存在且未改。证据见 [VERIFICATION.md](../VERIFICATION.md)。
 
 **与 07 原型相比的明确差异（不得声称已实现）：**
 

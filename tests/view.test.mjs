@@ -13,6 +13,7 @@ const ReactDOM = (await import('react-dom')).default ?? (await import('react-dom
 const { createRoot } = await import('react-dom/client');
 const { act } = React;
 const { zh, en } = await import('../src/i18n.js');
+const { zh: handoffZh, en: handoffEn } = await import('../src/handoff/i18n.js');
 const { STORAGE_KEY, MAX_CHILDREN } = await import('../src/state.js');
 const bundleSource = readFileSync(new URL('../client.js', import.meta.url), 'utf8');
 const t = (key) => zh[key] || en[key] || key;
@@ -126,6 +127,7 @@ async function createHarness(options = {}) {
   await renderAll();
   const h = {
     dom, ctx, runtime, root, headerRoot, native: nativeHarness, selectCalls, openSessionCalls, t,
+    get registrations() { return registrations; },
     get mainRegistrations() { return dynamicMain; },
     rootContainer: () => document.getElementById('root'),
     headerContainer: () => document.getElementById('header-actions'),
@@ -381,4 +383,107 @@ test('conversation header picker follows its + anchor with fixed positioning, cl
   await h.click(add); picker = h.picker(); assert.ok(picker);
   await h.key(picker.querySelector('.dsh-tabw-menuItem'), 'Escape');
   assert.equal(h.picker(), null); assert.equal(document.activeElement, add, 'Escape returns focus to the header +');
+});
+
+const handoffT = (key) => handoffZh[key] || handoffEn[key] || key;
+const dialogueStart = (dialog) => dialog.querySelector('.aph-btn--primary');
+
+async function mountMergedHandoff(h) {
+  const calls = { created: [], selections: [], prompts: [], releases: 0, fetch: [], retain: null };
+  const modelSnapshot = {
+    status: 'ready',
+    groups: [{ id: 'opencode-go', name: 'OpenCode Go', models: [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash 1214', reasoning: { defaultEffort: 'high', efforts: [{ id: 'high', name: 'High' }, { id: 'low', name: 'Low' }] } }] }],
+    current: { provider: 'opencode-go', model: 'deepseek-v4.1-flash', reasoningEffort: 'high' }
+  };
+  const modelStore = { getSnapshot() { return modelSnapshot; }, subscribe() { return () => {}; } };
+  const directory = { store: modelStore, async load() {}, async select(selection) { calls.selections.push(selection); return { ok: true }; } };
+  h.ctx.modelDirectories = { directoryFor() { return directory; } };
+  h.ctx.uiWorkspace = h.ctx.get('uiWorkspace');
+  const entries = [
+    { type: 'event', event: { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'LATEST_INSTRUCTION_ONLY' }] } } },
+    { type: 'event', event: { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'LATEST_REPORT_ONLY' }] } } } }
+  ];
+  h.ctx.sessions.binding = function () { return { eventSource: { getSnapshot() { return { entries }; } } }; };
+  h.ctx.sessions.create = async function (options) { calls.created.push(options); return 'session-handoff-up'; };
+  h.ctx.sessions.retain = function (id, opts) {
+    calls.retain = { id, opts };
+    return {
+      ready: Promise.resolve({ session: { prompt: async function (content, mode) { calls.prompts.push({ content, mode }); return { ok: true }; } } }),
+      release: function () { calls.releases += 1; }
+    };
+  };
+  const originalFetch = globalThis.fetch;
+  const fence = String.fromCharCode(96).repeat(3);
+  const markdown = '# 源会话\n\nSession file:\n\n' + fence + 'text\n/tmp/source.v4.jsonl.zstd\n' + fence + '\n\nFULL_SOURCE_ONLY_MARKER';
+  globalThis.fetch = async function (url, init) {
+    calls.fetch.push({ url: String(url), init });
+    if (String(url).includes('session.markdown')) return { ok: true, status: 200, text: async function () { return markdown; } };
+    if (String(url).includes('handoff-title-refresh')) return { ok: true, status: 200, json: async function () { return { ok: true, title: '交接摘要标题', source: 'provider' }; } };
+    throw new Error('unexpected fetch ' + url);
+  };
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  let unmounted = false;
+  const app = { calls, root, container, unmount: async function () {
+    if (unmounted) return; unmounted = true;
+    await act(async function () { root.unmount(); });
+    container.remove(); globalThis.fetch = originalFetch;
+  } };
+  const registration = h.registrations['conversation.session.header.utilities'];
+  assert.ok(registration, 'merged bundle registers the handoff header utility');
+  const props = registration.options.inject('session-main');
+  const workspaces = { items: [{ workspaceId: 'ws-test', title: 'dsh-tab-workspace', path: '/tmp/work', sessionIds: ['session-main'] }] };
+  await act(async function () {
+    root.render(React.createElement(registration.component, { ...props, t: handoffT,
+      useSessions: function (selector) { return selector(h.ctx.sessions.list.getSnapshot()); },
+      useWorkspaces: function (selector) { return selector(workspaces); } }));
+  });
+  return app;
+}
+
+test('merged bundle handoff dialog starts a Latest-state session and requests its summary title', async (t) => {
+  const h = await createHarness();
+  const app = await mountMergedHandoff(h);
+  t.after(async () => { await app.unmount(); await h.dispose(); });
+  const trigger = document.querySelector('.aph-trigger'); assert.ok(trigger); assert.equal(trigger.getAttribute('title'), '交给其他智能体');
+  await h.click(trigger); await h.settle();
+  let dialog = document.querySelector('.aph-dialog'); assert.ok(dialog);
+  assert.equal(dialog.querySelector('#aph-title').textContent, '交给其他智能体');
+  assert.match(document.querySelector('.aph-lead').textContent, /来自 DeepSeek · 会话一/);
+  assert.match(document.querySelectorAll('.aph-field-name')[0].textContent, /DeepSeek V4.1 Flash 1214/);
+  const start = dialogueStart(dialog); assert.equal(start.disabled, false);
+  await h.click(start);
+  for (let i = 0; i < 40 && (!app.calls.prompts.length || !app.calls.fetch.some((r) => r.url.includes('handoff-title-refresh'))); i += 1) await h.settle(5);
+  assert.deepEqual(app.calls.created, [{ workspaceId: 'ws-test' }]);
+  assert.deepEqual(app.calls.selections[0], { provider: 'opencode-go', model: 'deepseek-v4.1-flash', reasoningEffort: 'high' });
+  assert.equal(app.calls.prompts.length, 1); assert.equal(app.calls.prompts[0].mode, 'queue');
+  const prompt = app.calls.prompts[0].content[0].text;
+  assert.match(prompt, /LATEST_INSTRUCTION_ONLY/); assert.match(prompt, /LATEST_REPORT_ONLY/);
+  assert.match(prompt, /\/tmp\/source\.v4\.jsonl\.zstd/); assert.doesNotMatch(prompt, /<原会话完整记录>/); assert.doesNotMatch(prompt, /FULL_SOURCE_ONLY_MARKER/);
+  assert.deepEqual(h.openSessionCalls, ['session-handoff-up']);
+  const refresh = app.calls.fetch.find((r) => r.url.includes('handoff-title-refresh'));
+  assert.equal(refresh.url, 'api/dsh-tab-workspace/handoff-title-refresh');
+  assert.equal(refresh.init.method, 'POST'); assert.equal(refresh.init.headers['x-dsh-tab-workspace-action'], 'refresh-title');
+  assert.deepEqual(JSON.parse(refresh.init.body), { sessionId: 'session-handoff-up' });
+  await h.settle(); assert.equal(document.querySelector('.aph-dialog'), null, 'successful handoff closes the dialog');
+});
+
+test('merged bundle handoff dialog can select Full record and sends the complete transcript', async (t) => {
+  const h = await createHarness();
+  const app = await mountMergedHandoff(h);
+  t.after(async () => { await app.unmount(); await h.dispose(); });
+  await h.click(document.querySelector('.aph-trigger')); await h.settle();
+  const fields = Array.from(document.querySelectorAll('.aph-field')); assert.equal(fields.length, 2);
+  await h.click(fields[1]);
+  const options = Array.from(document.querySelectorAll('.aph-context-option')); assert.equal(options.length, 2);
+  assert.match(options[1].textContent, /完整记录/);
+  await h.click(options[1]);
+  assert.match(document.querySelectorAll('.aph-field')[1].textContent, /完整记录/);
+  await h.click(dialogueStart(document.querySelector('.aph-dialog')));
+  for (let i = 0; i < 40 && !app.calls.prompts.length; i += 1) await h.settle(5);
+  assert.equal(app.calls.prompts.length, 1);
+  const prompt = app.calls.prompts[0].content[0].text;
+  assert.match(prompt, /<原会话完整记录>/); assert.match(prompt, /FULL_SOURCE_ONLY_MARKER/); assert.match(prompt, /\/tmp\/source\.v4\.jsonl\.zstd/);
+  assert.equal(app.calls.releases, 1);
 });

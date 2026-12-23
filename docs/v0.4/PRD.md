@@ -11,7 +11,7 @@
 
 > 本文回答「为什么做、做给谁、目标是什么、验收什么」。数据模型、状态转换、视觉/无障碍细节、宿主适配和降级契约见 [SPEC.md](SPEC.md)。
 
-> 截至 2026-12-23，§1–§12 的上下文标签行为和 §13 的交接主流程已在当前源码中实现，合并后 `npm run verify` 通过 **72/72** 自动化测试；这不等于产品已发布或发布清单已全部验收，实际覆盖、未测链路与证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md) 与 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。§13 原型中的 Fast 开关与终端打开方式**未实现**，详见 §13.5。产品快照：[上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png)、[交给其他智能体 · Figma 07A–07E](../assets/handoff-07b-default.png)（完整五张见 §13）。
+> 截至 2026-12-23，§1–§12 的上下文标签行为和 §13 的交接主流程已在当前源码中实现，合并后 `npm run verify` 通过 **74/74** 自动化测试；这不等于产品已发布或发布清单已全部验收，实际覆盖、未测链路与证据见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md) 与 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。§13 原型中的 Fast 开关与终端打开方式**未实现**，详见 §13.5。产品快照：[上下文标签](../assets/context-scoped-tabs-overview.png)、[交互状态](../assets/context-scoped-tabs-interaction-states.png)、[交给其他智能体 · Figma 07A–07E](../assets/handoff-07b-default.png)（完整五张见 §13）。
 
 ## 1. 产品摘要
 
@@ -179,7 +179,7 @@ DSH Tab Workspace 是 DSH 的客户端标签增强插件。v0.3 的模型把左�
 
 ## 13. 交给其他智能体（已合并实现；Fast 与终端模式仍为原型）
 
-> **状态（2026-12-23）：交接主流程已实现并合并入 `dsh-tab-workspace`。** 原独立插件 `dsh-agent-handoff@0.1.0` 的客户端源码并入 `src/handoff/`，宿主标题刷新路由并入 `index.js`；原独立 bundle 已从 desktop profile 移除。`npm run verify` 通过 72/72 测试（含迁移的 18 项交接测试）。
+> **状态（2026-12-23）：交接主流程已实现并合并入 `dsh-tab-workspace`。** 原独立插件 `dsh-agent-handoff@0.1.0` 的客户端源码并入 `src/handoff/`，宿主标题刷新路由并入 `index.js`；原独立 bundle 已从 desktop profile 移除。`npm run verify` 通过 74/74 测试（含迁移的 18 项交接测试及 2 项合并后 UI 集成测试）。
 > 下文的 Figma [07 · 原型 · 交给其他智能体](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640) v0.1（2026-12-21）仍是原始流程概念；最终入口图标来自 Figma 08 v0.2（无框 16×16 双箭头）。实际实现与剩余差异见 §13.5；完整交接实现说明见 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)。
 > 仓库内真实导出：[07A 入口](../assets/handoff-07a-entry.png) · [07B 默认弹窗](../assets/handoff-07b-default.png) · [07C 智能体展开](../assets/handoff-07c-agent-picker.png) · [07D 上下文展开](../assets/handoff-07d-context-options.png) · [07E 确认后新会话](../assets/handoff-07e-new-session.png)。
 
@@ -229,4 +229,4 @@ DSH Tab Workspace 是 DSH 的客户端标签增强插件。v0.3 的模型把左�
 - **上下文：** 「最新状态（推荐）」仅取最新真实用户指令 + 最新可见 assistant 文本 + 当前工作区名称/路径 + 原会话记录路径（忽略 runtime-context/skill 注入与 reasoning/tool 文本）；「完整记录」读取 DSH 的会话 Markdown 导出并嵌入交接首条消息。
 - **开始会话：** 创建当前工作区的新会话 → `directory.select` 切换模型/强度 → 发送交接提示 → 打开新会话。不调用显式重命名，让 DSH 的自动上下文摘要服务命名；若首次断在 fallback，后台调用 title-refresh 重试最多三次。原会话不被修改。弹窗在失败时保留并显示错误；Esc/点击遮罩/关闭按钮可关闭，提交期间禁用。
 - **不含在已实现范围的原型项：** Fast 开关与「打开方式：终端」未实现，当前只能开聊天新会话；弹窗没有「打开方式」字段。07E 的「已接手」静态卡片也不是独立 UI，功能等价结果是新会话首条交接提示包含最近指令、最新进展、当前工作区与记录路径（完整记录模式为完整历史）。原 07 的蓝色圆底入口改用了 08 v0.2 无框图标。
-- **证据：** 合并后 `npm run verify` 72/72（含迁移的 18 项交接测试）；2026-12-23 在当前 DSH Desktop 0.3.0-rc.4 热加载合并 bundle 后确认唯一的交接按钮、真实模型/推理强度弹窗与上下文选项，Esc 可关闭。同日隔离 DSH Web 0.3.0-rc.4 Chromium 用合并 bundle 分别实跑「最新状态」与「完整记录」交接：都在同工作区新建并打开会话，模型 `opencode-go/deepseek-v4.1-flash`、交接首条消息、provider 摘要标题和原会话不变均核对通过（见 [VERIFICATION.md](../VERIFICATION.md)）。
+- **证据：** 合并后 `npm run verify` 74/74（含迁移的 18 项交接测试及 2 项合并后 UI 集成测试）；2026-12-23 在当前 DSH Desktop 0.3.0-rc.4 热加载合并 bundle 后确认唯一的交接按钮、真实模型/推理强度弹窗与上下文选项，Esc 可关闭。同日隔离 DSH Web 0.3.0-rc.4 Chromium 用合并 bundle 分别实跑「最新状态」与「完整记录」交接：都在同工作区新建并打开会话，模型 `opencode-go/deepseek-v4.1-flash`、交接首条消息、provider 摘要标题和原会话不变均核对通过（见 [VERIFICATION.md](../VERIFICATION.md)）。

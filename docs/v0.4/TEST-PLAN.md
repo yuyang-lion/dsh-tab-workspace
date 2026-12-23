@@ -4,7 +4,7 @@
 |---|---|
 | 状态 | 原测试计划（2026-12-21）；已实现与实跑证据见 [VERIFICATION.md](../VERIFICATION.md)。下文是验收设计，不代表全部用例已实现或已执行 |
 | 对象 | [SPEC](SPEC.md) 的 v0.4 契约、[PRD](PRD.md) 的 P0 需求与升级承诺（含 2026-12-23 合并的 handoff） |
-| 基线 | 2026-12-23 合并候选 `npm run verify` **72/72**：原 54 项上下文/controller/view/bundle/layout 测试 + 18 项迁移 handoff 测试；证据见 VERIFICATION |
+| 基线 | 2026-12-23 合并候选 `npm run verify` **74/74**：原 54 项上下文/controller/view/bundle/layout 测试 + 18 项迁移 handoff 测试 + 2 项合并后 UI 集成测试；证据见 VERIFICATION |
 | 结果记录 | 实际命令、版本、日期、环境、证据与局限写入 [VERIFICATION.md](../VERIFICATION.md) / [COMPATIBILITY.md](../COMPATIBILITY.md)；本文件保留计划，不宣称所有计划用例都已通过 |
 
 ## 1. 目标与原则
@@ -96,7 +96,7 @@
 
 ### 3.5 L5 隔离真机冒烟（`T-LIVE-*`）
 
-每个认证 DSH 版本/平台单独记录：DSH 版本与 surface、OS、Chromium/Desktop 版本、隔离 home/profile、插件包 sha256、日期、执行者、通过/失败、截图/轨迹、已知缺口。**当前尚未执行，下面只是待执行清单。**
+每个认证 DSH 版本/平台单独记录：DSH 版本与 surface、OS、Chromium/Desktop 版本、隔离 home/profile、插件包 sha256、日期、执行者、通过/失败、截图/轨迹、已知缺口。**下表是记录模板；实际已执行证据见 [VERIFICATION.md](../VERIFICATION.md)，未记录的项不能算通过。**
 
 | ID | 真机步骤 / 必须观察 | 对应 |
 |---|---|---|
@@ -160,7 +160,7 @@
 
 ## 6. 当前状态（2026-12-23）
 
-- 当前合并候选通过 **72/72** `npm run verify`（Node 22.22.1）：54 项上下文标签测试 + 18 项 handoff 测试。原计划中的部分 L1–L4 用例已实现，但并非每一项都有独立证据；明细以 [VERIFICATION.md](../VERIFICATION.md) 为准。
+- 当前合并候选通过 **74/74** `npm run verify`（Node 22.22.1）：54 项上下文标签测试 + 18 项 handoff 测试 + 2 项合并后 UI 集成测试。原计划中的部分 L1–L4 用例已实现，但并非每一项都有独立证据；明细以 [VERIFICATION.md](../VERIFICATION.md) 为准。
 - 2026-12-23 在 DSH Desktop 0.3.0-rc.4 热加载合并 bundle，确认唯一交接入口、弹窗的真实模型/推理强度/上下文选项与 Esc 关闭。随后在隔离 DSH Web 0.3.0-rc.4 Chromium 中，用合并 bundle 以「最新状态」和「完整记录」各完成一次实际「开始会话」：新会话在同工作区创建并打开、模型/上下文/摘要标题正确、原会话不变；细节见 VERIFICATION.md。升级矩阵、VoiceOver、性能等发布门槛仍未完成。
 - 当前已知系统风险：对 DSH 私有 slots/store/retainTabs/DOM 标记的依赖。v0.4 的测试目标之一是把这些风险暴露为可预测的降级，而不是堆叠更多正常路径用例。
 - 已发布 npm latest 仍是 0.3.0；源 package.json 已 bump 到 0.4.0 候选但尚未发布。认证版本范围与完整结果仍待补齐。

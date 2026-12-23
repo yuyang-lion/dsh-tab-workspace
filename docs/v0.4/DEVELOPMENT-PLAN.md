@@ -4,7 +4,7 @@
 |---|---|
 | 状态 | 计划草案（2026-12-21）；未开始实现，未占用版本号 |
 | 输入 | [PRD](PRD.md) · [SPEC](SPEC.md) · [Figma 06](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189) |
-| 当前代码基线 | `main` `bb9164d`；`package.json` v0.3.0；60 项现有测试只证明 v0.3 + 未发布中间原生标签增量 |
+| 当前代码基线 | v0.4 合并候选：`package.json` v0.4.0（未发布）；`npm run verify` 74/74（2026-12-23）。本计划下方保留原规划/阶段说明，实际状态见 [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md) / [VERIFICATION.md](../VERIFICATION.md) |
 | 估算 | 单人约 21–32 个工程日（约 4–6.5 周净开发）；前提是 Phase 0 在 3 天内得到可行宿主端口，否则重新估算。 |
 
 > 估算为**规划范围**，不是承诺；Phase 0 的宿主 API 可行性、会话+子标签视觉补齐、原生终端保活方式是最大不确定项。

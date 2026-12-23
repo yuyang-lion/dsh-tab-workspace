@@ -5,7 +5,7 @@
 | 状态 | **源码/文档/原型已提交到当前分支；2026-12-23 已合并原 `dsh-agent-handoff`；未发布 npm** |
 | 基线 | 规划基线 `main` `8f92f3c`；2026-12-22 提交 v0.4 实现与文档；2026-12-23 合并交接实现。 |
 | 环境 | 当前安装的 DSH `0.3.0-rc.4`；源候选版本已 bump 到 `0.4.0`，npm `latest` 仍为已发布的 `0.3.0` |
-| 自动化 | `npm run verify` 通过：**72/72**（原 54 + 迁移的 18 项交接测试）；本轮在 Node 22.22.1 重跑通过；构建产物约 114.7 KB；此前 54 项曾在 Node 20.20.2 / 22.22.1 / 24.23.0 通过 |
+| 自动化 | `npm run verify` 通过：**74/74**（原 54 + 迁移的 18 项交接测试 + 2 项合并后 UI 集成测试）；本轮在 Node 22.22.1 重跑通过；构建产物约 114.7 KB；此前 54 项曾在 Node 20.20.2 / 22.22.1 / 24.23.0 通过 |
 
 ## 1. 实际实现范围
 
@@ -35,11 +35,11 @@
 |---|---:|---|
 | `tests/state.test.mjs` | 13 | 上下文键、切换恢复、去重、关闭/重开/重排、容量、独立存储、损坏/未来 schema、随机序列不变式 |
 | `tests/controller.test.mjs` | 20 | 左侧切换、+ 归属/同名边界、会话隔离、关闭邻居、重开、reorder、独立持久化旧键不变、裁剪、外部事件、native live-only/Shell/启动清理、running、原生 6 上限 |
-| `tests/view.test.mjs` | 15 | 真实构建 bundle + React 18/jsdom：原生 header slot、`+` portal 到 body/菜单定位与 resize/scroll 夹取/外部点击/Esc 焦点、DOM 上下文切换、可访问 tabs 与焦点、右键重开、native terminal/browser 生命周期、Shell、running、逻辑高亮、损坏存储 |
+| `tests/view.test.mjs` | 17 | 原 15 项：真实构建 bundle + React 18/jsdom 的 header slot、`+` portal/定位/焦点、DOM 上下文切换、tabs、native 生命周期、running 等；新增 2 项合并后交接 UI 集成：入口→弹窗→最新状态/完整记录选择→开始会话→模型选择/prompt/title-refresh 请求→关闭 |
 | `tests/bundle.test.mjs` | 2 | 公开模块工厂、注入列表、overlay + header actions/utilities 三入口注册、共享 runtime，含交接 slot 与 locale |
 | `tests/layout.test.mjs` | 4 | 保留的纯布局定位 helper |
 | `tests/handoff-logic.test.mjs`、`tests/handoff-icon.test.mjs`、`tests/handoff-host.test.mjs` | 18 | 最新状态/完整记录提示、模型选择辅助、标题摘要重试、图标几何与触发态、宿主 title-refresh 路由鉴权 |
-| **`npm run verify`** | **72/72** | 2026-12-23 Node 22.22.1：build + 72 tests + `scripts/check.mjs` 全通过；原 54 项测试曾于 2026-12-21 在 Node 24.23.0 / 20.20.2 通过 |
+| **`npm run verify`** | **74/74** | 2026-12-23 Node 22.22.1：build + 74 tests + `scripts/check.mjs` 全通过；原 54 项测试曾于 2026-12-21 在 Node 24.23.0 / 20.20.2 通过 |
 
 `client.js` 由 `npm run build` 重新生成（最终 build 大小以 verify 输出为准；合并后约为 114.7 KB；2026-12-21 初始上下文标签版本为 74,375 bytes）。
 
@@ -89,6 +89,6 @@
 
 - **来源：** 将本机独立插件目录 `agent-handoff`（`dsh-agent-handoff@0.1.0`，非 git 仓库）的代码合并进本仓库。客户端源码在 `src/handoff/`；宿主标题刷新入口替换了原先空的顶层 `index.js`；`src/index.js` 现在同时组合标签 workspace 与交接 UI。原独立 bundle 已从 desktop profile 的依赖和 bundles 中移除（`plugin_manager remove_bundle dsh-agent-handoff`），旧目录仅作为本机备份保留。
 - **新增/调整：** 迁移 `src/handoff/{client.jsx,handoff.js,logic.js,i18n.js,icon.js,styles.css}` 与 18 项测试为 `tests/handoff-*.test.mjs`；build 配方增加 JSX transform。host/client 路由改名为 `/api/dsh-tab-workspace/handoff-title-refresh` 与 `x-dsh-tab-workspace-action`，locale/slot 名改为 `tabWorkspaceHandoff` / `tab-workspace-handoff-action`；slot 为 `conversation.session.header.utilities`。
-- **测试：** `npm run verify` 通过 **72/72**（原 54 + 交接 18），`client.js` 约 114.7 KB。2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 热加载合并 bundle，确认只存在一个交接按钮、弹窗显示真实模型/推理强度与上下文选项，Esc 可关闭。
+- **测试：** `npm run verify` 通过 **74/74**（原 54 + 交接 18 + 新增 2 项 UI 集成），`client.js` 约 114.7 KB。2026-12-23 在运行中的 DSH Desktop 0.3.0-rc.4 热加载合并 bundle，确认只存在一个交接按钮、弹窗显示真实模型/推理强度与上下文选项，Esc 可关闭。
 - **合并后实机端到端：** 同日在隔离 DSH Web 0.3.0-rc.4 Chromium（临时 DSH_HOME / `native-check` profile、local link、driver-owned browser）创建只回复约定短语的源会话；用合并 bundle 分别走「最新状态」与「完整记录」并点击「开始会话」。两次都在同工作区创建并打开新会话，目标选择 `opencode-go/deepseek-v4.1-flash`；最新状态提示含最新用户指令/助手进展/工作区/记录路径，完整记录提示含 `<原会话完整记录>` 块；两个标题均由 fallback 转为 provider 摘要（并出现第二次 title request），原会话未改且仍在侧栏。临时 DSH home、凭据副本、服务与浏览器检查后已清除。详见 [VERIFICATION.md](../VERIFICATION.md)。
 - **保留的原型差异：** `Fast` 开关与「打开方式：终端」未实现（只开聊天新会话）；最终入口是无框 16×16 v0.2 箭头，不是 07 蓝色圆底样式。细节、数据来源与先前实机记录见 [AGENT-HANDOFF.md](../AGENT-HANDOFF.md)、[PRD §13.5](PRD.md) 与 [SPEC §11.6](SPEC.md)。

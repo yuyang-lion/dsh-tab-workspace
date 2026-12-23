@@ -57,7 +57,7 @@ DSH 对全新会话的第一次自动摘要请求可能在主请求刚建立路�
 交接功能现已作为 `dsh-tab-workspace` 的一部分构建和安装，不再单独安装插件。在仓库根目录运行：
 
 ```bash
-npm run verify    # 构建 client.js 并运行全部 72 项测试 + repository checks
+npm run verify    # 构建 client.js 并运行全部 74 项测试 + repository checks
 ```
 
 原有 `dsh-agent-handoff` 目录保留为迁移前的本机备份（不是 git 仓库，也不应再作为独立 bundle 启用）。merged bundle 使用本仓库自身的 esbuild 开发依赖，运行时没有额外依赖。
@@ -76,7 +76,7 @@ npm run verify    # 构建 client.js 并运行全部 72 项测试 + repository c
 
 > 标题说明：第 3、4 项是在旧版本上完成的流程验证，当时的新会话被显式重命名为模型名 `DeepSeek V4.1 Flash 1214` / `DeepSeek V4.1 Flash 1214 (2)`。该行为已被本次改造移除：`launchHandoff` 现在只创建会话、选择模型、发送交接消息并打开页面，不再调用重命名；标题交由 DSH 的摘要标题服务生成。相关回归测试见 `tests/handoff-logic.test.mjs` 中的 `launchHandoff leaves the new session title to DSH context summarization`。
 
-> 标题改造实机核查：在运行中的 DSH 0.3.0-rc.4 触发一次新交接后，新会话日志只有 `session/title` 的 `fallback` 与随后的 `session-title-all-prompts-llm` 自动摘要请求，确认不再写入模型名的 `user` 标题；该次自动请求未在观察窗口内产出摘要，因此增加了上述显式刷新重试。宿主路由的权限、跳过与重试行为由 `tests/handoff-host.test.mjs`、`tests/handoff-logic.test.mjs` 覆盖；入口图标的几何与状态样式由 `tests/handoff-icon.test.mjs` 回归。合并后 `npm run verify` 共 72 项通过（其中交接相关 18 项；宿主路由路径与 header 名已改为 `dsh-tab-workspace` 命名空间）。
+> 标题改造实机核查：在运行中的 DSH 0.3.0-rc.4 触发一次新交接后，新会话日志只有 `session/title` 的 `fallback` 与随后的 `session-title-all-prompts-llm` 自动摘要请求，确认不再写入模型名的 `user` 标题；该次自动请求未在观察窗口内产出摘要，因此增加了上述显式刷新重试。宿主路由的权限、跳过与重试行为由 `tests/handoff-host.test.mjs`、`tests/handoff-logic.test.mjs` 覆盖；入口图标的几何与状态样式由 `tests/handoff-icon.test.mjs` 回归。合并后 `npm run verify` 共 74 项通过（其中交接相关 20 项：18 项迁移 + 2 项合并后 UI 集成；宿主路由路径与 header 名已改为 `dsh-tab-workspace` 命名空间）。
 
 ![最新状态生成的新会话页面](assets/handoff/latest-state-session.webp)
 
@@ -97,4 +97,5 @@ npm run verify    # 构建 client.js 并运行全部 72 项测试 + repository c
 - `index.js`：宿主伴随模块，提供受所有者鉴权保护的标题刷新重试路由。
 - `client.js`：可安装的 DSH Web 客户端包（由 `scripts/build.mjs` 生成）。
 - `tests/handoff-icon.test.mjs`、`tests/handoff-logic.test.mjs`、`tests/handoff-host.test.mjs`：交接相关 Node 单元测试（共 18 项通过）。
+- `tests/view.test.mjs`（17 项，原 15 + 新增 2）：真实构建 bundle 的合并后 handoff UI 集成测试，覆盖入口/弹窗、最新状态与完整记录、`开始会话`、模型选择、首条 prompt、`uiWorkspace.openSession`、`POST api/dsh-tab-workspace/handoff-title-refresh` 和弹窗关闭。
 - `src/index.js`：组合标签工作区和交接的客户端 `apply`/`inject`；`index.js` 同时承载标签宿主空入口与交接的标题刷新路由。

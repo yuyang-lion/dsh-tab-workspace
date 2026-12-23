@@ -16,7 +16,7 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。**72/72** 自动化测试通过。源码版本已升至 `0.4.0`（候选，尚未发布；npm `latest` 仍为 `0.3.0`），部分 Desktop 与升级矩阵验证仍待完成。
+- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。**74/74** 自动化测试通过。源码版本已升至 `0.4.0`（候选，尚未发布；npm `latest` 仍为 `0.3.0`），部分 Desktop 与升级矩阵验证仍待完成。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -186,7 +186,7 @@ npm run check     # 包与仓库就绪检查
 npm run verify    # build + test + check
 ```
 
-请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。v0.4 候选当前通过 **72 项自动化测试**（原 54 项 + 迁移的 18 项 handoff 测试），`npm run verify` 包含构建与仓库检查。交接细节见 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
+请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。v0.4 候选当前通过 **74 项自动化测试**（原 54 项 + 迁移的 18 项 handoff 测试 + 2 项合并后 handoff UI 集成测试），`npm run verify` 包含构建与仓库检查。交接细节见 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 
 ## 贡献、安全与许可证
 
