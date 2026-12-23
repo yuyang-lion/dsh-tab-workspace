@@ -47,6 +47,12 @@ function RunningIcon() {
     h('circle', { cx: 8, cy: 8, r: 5.25, stroke: 'currentColor', strokeWidth: 1.5, opacity: 0.22 }),
     h('path', { d: 'M8 2.75a5.25 5.25 0 0 1 5.25 5.25', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }));
 }
+function OverviewIcon() {
+  return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+    h('rect', { x: 2.2, y: 2.6, width: 11.6, height: 3.1, rx: 1.1, stroke: 'currentColor', strokeWidth: 1.3 }),
+    h('rect', { x: 2.2, y: 6.9, width: 11.6, height: 3.1, rx: 1.1, stroke: 'currentColor', strokeWidth: 1.3 }),
+    h('path', { d: 'M3.1 12.2h6.2M3.1 13.8h3.9', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round' }));
+}
 function ReopenIcon() {
   return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
     h('path', { d: 'M3 6.1A5.25 5.25 0 1 1 3.3 10.6M3 2.75v3.5h3.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }));
@@ -502,7 +508,12 @@ function OverlayBar({ runtime, t }) {
     h('style', null, css),
     h('div', { className: 'dsh-tabw-bar', ref: barRef, 'data-dsh-tabw-bar': '', 'data-context-kind': snapshot.contextKind || '' },
       h('div', { className: 'dsh-tabw-scroll', role: 'tablist', 'aria-label': t('tabsLabel'), ref: scrollRef }, tabNodes),
-      h(PlusControl, { runtime: runtime, t: t, variant: 'overlay', onCreated: function () { pendingFocusRef.current = runtime.getSnapshot().active; } })
+      h(PlusControl, { runtime: runtime, t: t, variant: 'overlay', onCreated: function () { pendingFocusRef.current = runtime.getSnapshot().active; } }),
+      typeof runtime.openOverview === 'function' ? h('button', {
+        type: 'button', className: 'dsh-tabw-overviewBtn', 'data-dsh-tabw-overview': '',
+        title: t('overviewOpenHint') + ' · ' + (typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(String(navigator.platform || '')) ? '⌘ ⇧ K' : 'Ctrl ⇧ K'), 'aria-label': t('overviewOpen'),
+        onClick: function () { runtime.openOverview(); }
+      }, h(OverviewIcon)) : null
     ),
     contextMenu);
 }

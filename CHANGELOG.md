@@ -2,11 +2,25 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases use [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — v0.4.0 candidate (not yet published; npm latest is 0.3.0)
+## [Unreleased] — v0.5.0 candidate (not yet published; npm latest is 0.3.0)
 
-The source package version is now `0.4.0`. This entry remains under Unreleased until an npm publication/tag is explicitly made.
+The source package version is `0.5.0`. The v0.4 context-tabs and merged-handoff work described below is part of this unreleased line; nothing in this entry has been published or tagged.
 
 ### Added
+
+- **Workbench overview (Figma 09A–09B):** an explicitly invoked, temporary read-only navigator. It lists every context's terminal, browser and panel children grouped by context, keeps the active context marked, filters by type, searches full tag labels/types/context names, shows existing running/loading state, and previews the selected tab's live terminal/browser/panel snapshot. Arrow keys / Home / End / Enter / Esc drive the dialog; jumping restores the chosen tag inside its own context without reordering, merging or rewriting any other context. Opened by a keyboard shortcut (`Mod+Shift+K`) or the new overview trigger in the conversation header and global-panel tab strip. Terminal preview caches snapshot frames and incrementally accumulated output frames from existing terminal state; it adds no background task. See `docs/v0.5/OVERVIEW-AND-RELAY.md`.
+- **Handoff return (Figma 09C–09E):** a recipient session now shows a persistent source bar (source title, Latest state / Full record mode, brief popover and Return result entry). Return opens an editable-summary dialog with optional Key results / Files & commits / Full transcript references; confirmation appends one source-attributed summary to the original session and switches to it. The original session renders a native transcript card with the summary, attachment footer, and an explicit 「仅保留 / 让原智能体继续」 choice. Delivery alone never prompts or starts the original agent; clicking Continue sends one normal user follow-up prompt to that session. 「仅保留」 only records the choice and keeps the summary. The recipient prompt remains unchanged in history.
+- **Host return bridge and ledger:** `handoff-ledger.js` persists handoff links and return/action state under `$DSH_HOME/state/dsh-tab-workspace/handoffs.json` (owner-only, atomic). `index.js` adds owner-authenticated, plugin-header-gated routes for ledger read, link record, return delivery and return action, alongside the existing title refresh route. A return is stored as an ordinary append-only `user/message` event (source kind `tab-workspace/handoff-return`, form `relay`, metadata in `source.handoffReturn`); the client registers an exclusive conversation node definition to render its card. The original session keeps its history and model; no chat mass-copy occurs.
+- **UX review polish:** Tab-trapped/focus-restoring return modal with inert background; ledger-status-gated card actions with retry; kept→continue path; already-returned drafts kept in the dialog with explanation; live shortcut-chord hints; source bar anchored to its own header plus ledger failure retry; no-tabs empty copy and filtered count corrections.
+- **Automated coverage:** new pure-logic tests (`tests/v05-logic.test.mjs`), persistent-ledger tests (`tests/handoff-ledger.test.mjs`), host-route tests (`tests/handoff-return-host.test.mjs`) and built-bundle jsdom/React tests for overview, return dialog, return card and explicit Continue/Keep. The candidate now passes **102 automated tests** (run `npm test` for the live count in this working tree).
+
+### Product decisions kept open
+
+- **Return default:** delivery stops at the original session as a delivered summary; the person must click 「让原智能体继续」. This follows the prototype's tentative choice and avoids surprise turns or spend.
+- **Overview ordering:** most recently used context first; running is only a badge, never a sort priority. Search results keep context grouping and recency order.
+- **Multiple returns on one handoff chain:** not enabled in v0.5. Each handoff link accepts one return; an idempotent replay returns the original record and never appends a second message. A future chain/adoption policy is still an open product question.
+
+### Added (v0.4 line, previously unreleased)
 
 - **Context-scoped tabs (local candidate, unreleased):** each left-sidebar menu panel and each conversation now owns its own layout. Switching left navigation replaces the entire visible tab strip with that context's root plus its own added children; switching back restores its saved children and last active tab. Global cumulative tabs and the single pinned Chat model are removed. State uses the independent schema-1 key `dsh.tabworkspace.contexts.v1`; legacy `dsh.tabworkspace.v1` is never read, rewritten or auto-imported.
 - **Context-aware `+`:** adds native New terminal / New browser children and current global-panel children to the current context only. Panel children are deduplicated within one context; the same-named left menu opens its own separate context. Native children stay alive across context switches and are released on tab close/plugin stop; they are live-only (never persisted or re-opened). Capacity is bounded to 12 children per context, 64 persisted contexts and 6 live native tabs; reaching a cap refuses new additions without evicting existing tabs.

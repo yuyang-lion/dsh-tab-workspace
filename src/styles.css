@@ -141,6 +141,15 @@
 .dsh-tabw-add:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.12)); color: var(--dsw-alias-label-primary); }
 .dsh-tabw-add[aria-expanded='true'] { background: var(--dsw-alias-interactive-bg-active, rgba(127,127,127,0.18)); color: var(--dsw-alias-label-primary); }
 .dsh-tabw-add:focus-visible { outline: 2px solid var(--dsw-alias-border-selected, #4c8bf5); outline-offset: -2px; }
+.dsh-tabw-overviewBtn {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 28px; height: 28px; margin: 3px 0 0 4px; padding: 0;
+  border: none; border-radius: 7px; outline: none; background: transparent;
+  color: var(--dsw-alias-label-secondary); cursor: default;
+  -webkit-app-region: no-drag;
+}
+.dsh-tabw-overviewBtn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.12)); color: var(--dsw-alias-label-primary); }
+.dsh-tabw-overviewBtn:focus-visible { outline: 2px solid var(--dsw-alias-border-selected, #4c8bf5); outline-offset: -2px; }
 .dsh-tabw-picker {
   position: absolute;
   top: calc(100% + 4px);

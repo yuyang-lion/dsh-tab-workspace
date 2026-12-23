@@ -1,7 +1,7 @@
 {
   "name": "dsh-tab-workspace",
-  "version": "0.4.0",
-  "description": "Context-scoped tabs and agent handoff for DeepSeek Harness: each left-sidebar menu or conversation owns its tabs, with scoped + children, native terminal/browser children, and a handoff dialog that starts a new session for another available model (v0.4 local candidate).",
+  "version": "0.5.0",
+  "description": "Context-scoped tabs, agent handoff, cross-context workbench overview and return summaries for DeepSeek Harness (v0.5 local candidate).",
   "license": "MIT",
   "author": "yuyang-lion",
   "homepage": "https://github.com/yuyang-lion/dsh-tab-workspace#readme",

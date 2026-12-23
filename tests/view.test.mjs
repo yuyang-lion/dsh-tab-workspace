@@ -56,9 +56,9 @@ async function createHarness(options = {}) {
     '    </div>',
     '  </div></aside>',
     '  <main id="center">',
-    '    <div id="conversation-header"><div class="titleRow"><div class="titleCluster"><span id="native-title">会话一</span><span id="ptc-chip">PTC 模式</span><div id="header-actions"></div></div><div id="native-tools">list clock more</div></div>',
+    '    <header id="conversation-header" data-window-drag><div class="titleRow"><div class="titleCluster"><span id="native-title">会话一</span><span id="ptc-chip">PTC 模式</span><div id="header-actions"></div></div><div id="native-tools">list clock more</div></div>',
     '      <div class="tabs"><div data-conversation-tabs role="tablist"><button type="button" role="tab" aria-selected="true">对话</button><button type="button" role="tab" aria-selected="false">轨迹</button><button type="button" role="tab" aria-selected="false">上下文</button></div></div>',
-    '    </div>',
+    '    </header>',
     '    <div data-global-panel></div>',
     '  </main>',
     '  <div data-shell-overlay><div id="root"></div></div>',
@@ -84,11 +84,15 @@ async function createHarness(options = {}) {
   const selectCalls = []; const openSessionCalls = [];
   function emitMain() { for (const fn of Array.from(mainListeners)) fn(); }
   const nativeHarness = options.native ? makeNativeHarness(options) : null;
-  const registrations = {}; const effects = [];
+  const registrations = {}; const registeredBySlot = new Map(); const effects = [];
+  const conversationNodeDefinitions = []; const shortcutRegistrations = [];
+  const shortcutCatalog = makeObservable([]);
   const uiWorkspace = { openSession(target) { openSessionCalls.push(target); currentSession = target; adapterCurrent.set({ key: target }); sessionList = { ...sessionList, byId: Object.fromEntries(Object.entries(sessionList.byId).map(([id, row]) => [id, { ...row, retainedBy: { mainView: id === target ? 1 : 0 } }])) }; sessionsList.set(sessionList); if (activePanelId !== null) { activePanelId = null; layoutObs.set({ activePanelId: null }); } } };
   const ctx = {
     get(name) { if (name === 'sessions') return { list: sessionsList }; if (name === 'uiSession.sessionStatus') return statusObs; if (name === 'uiWorkspace') return uiWorkspace; if (nativeHarness && Object.prototype.hasOwnProperty.call(nativeHarness.services, name)) return nativeHarness.services[name]; return undefined; },
     sessions: { list: sessionsList },
+    uiConversation: { events: { register(definition) { conversationNodeDefinitions.push(definition); return function () { const i = conversationNodeDefinitions.indexOf(definition); if (i !== -1) conversationNodeDefinitions.splice(i, 1); }; } } },
+    shortcuts: { catalog: shortcutCatalog, register(command) { shortcutRegistrations.push(command); shortcutCatalog.set([{ id: command.id, keys: ['⌘', '⇧', 'K'] }]); return function () { const i = shortcutRegistrations.indexOf(command); if (i !== -1) shortcutRegistrations.splice(i, 1); shortcutCatalog.set([]); }; } },
     uiSession: { adapter: { current: adapterCurrent }, sessionStatus: statusObs },
     locale: { register() { return () => {}; }, subscribe: localeObs.subscribe, bind() { return t; } },
     effect(callback) { const off = callback(); if (typeof off === 'function') effects.push(off); },
@@ -98,8 +102,15 @@ async function createHarness(options = {}) {
       register(entryOptions, component) {
         if (entryOptions && entryOptions.name === 'main') { const entry = { options: entryOptions, component }; dynamicMain.push(entry); emitMain(); return function () { const i = dynamicMain.indexOf(entry); if (i !== -1) dynamicMain.splice(i, 1); emitMain(); }; }
         const registration = { options: entryOptions, component, dispose: null }; let live = true;
-        registration.dispose = function () { if (!live) return; live = false; if (registrations[entryOptions.name] === registration) delete registrations[entryOptions.name]; };
-        registrations[entryOptions.name] = registration; return registration.dispose;
+        const name = entryOptions.name;
+        const list = registeredBySlot.get(name) || []; list.push(registration); registeredBySlot.set(name, list);
+        if (!registrations[name]) registrations[name] = registration;
+        registration.dispose = function () {
+          if (!live) return; live = false;
+          const entries = registeredBySlot.get(name) || []; const index = entries.indexOf(registration); if (index !== -1) entries.splice(index, 1);
+          if (registrations[name] === registration) { if (entries.length > 0) registrations[name] = entries[0]; else delete registrations[name]; }
+        };
+        return registration.dispose;
       },
       subscribe(key, fn) { const set = key === 'main' ? mainListeners : key === 'sidebar.panellist' ? sidebarListeners : null; if (set) { set.add(fn); return () => set.delete(fn); } return () => {}; },
       entriesOfSlot(key) { if (key === 'main') return panels.map(p => ({ options: { key: p.id } })).concat(dynamicMain); if (key === 'sidebar.panellist') return sidebarEntries; if (key === 'sidebar.right.pane.tab' && nativeHarness) return nativeHarness.bodyEntries; return []; }
@@ -114,11 +125,17 @@ async function createHarness(options = {}) {
   const plugin = definition.factory(function (id) { if (id === 'react') return React; if (id === 'react-dom') return ReactDOM; throw new Error('unexpected external import ' + id); });
   plugin.apply(ctx);
   assert.ok(registrations['shell.overlay'], 'overlay slot registered'); assert.ok(registrations['conversation.session.header.actions'], 'header action slot registered');
-  const runtime = registrations['shell.overlay'].options.inject().tabWorkspaceRuntime;
+  const overlayEntries = registeredBySlot.get('shell.overlay') || [];
+  const barRegistration = overlayEntries.find(function (entry) { return entry.options.id === 'tab-workspace-bar'; }) || overlayEntries[0];
+  const overviewRegistration = overlayEntries.find(function (entry) { return entry.options.id === 'tab-workspace-overview'; });
+  const runtime = barRegistration.options.inject().tabWorkspaceRuntime;
   const root = createRoot(document.getElementById('root')); const headerRoot = createRoot(document.getElementById('header-actions'));
+  const overviewContainer = document.createElement('div'); overviewContainer.id = 'overview-root'; document.body.appendChild(overviewContainer);
+  const overviewRoot = createRoot(overviewContainer);
   async function renderAll() {
     await act(async () => {
-      root.render(React.createElement(registrations['shell.overlay'].component, { tabWorkspaceRuntime: runtime, t }));
+      root.render(React.createElement(barRegistration.component, { tabWorkspaceRuntime: runtime, t }));
+      if (overviewRegistration) overviewRoot.render(React.createElement(overviewRegistration.component, { ...overviewRegistration.options.inject(), tabWorkspaceRuntime: runtime, t }));
       const header = registrations['conversation.session.header.actions'];
       const props = header.options.inject(options.session ?? 'session-main');
       headerRoot.render(React.createElement(header.component, { ...props, tabWorkspaceRuntime: runtime, t }));
@@ -128,6 +145,9 @@ async function createHarness(options = {}) {
   const h = {
     dom, ctx, runtime, root, headerRoot, native: nativeHarness, selectCalls, openSessionCalls, t,
     get registrations() { return registrations; },
+    registrationsOf(name) { return (registeredBySlot.get(name) || []).slice(); },
+    get conversationNodeDefinitions() { return conversationNodeDefinitions; },
+    get shortcutRegistrations() { return shortcutRegistrations; },
     get mainRegistrations() { return dynamicMain; },
     rootContainer: () => document.getElementById('root'),
     headerContainer: () => document.getElementById('header-actions'),
@@ -147,7 +167,7 @@ async function createHarness(options = {}) {
     async clickSession(id) { await h.click(document.getElementById('row-' + id)); },
     stored() { const raw = dom.window.localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; },
     async setRunning(id, running) { await act(async () => { statuses = new Map(statuses); statuses.set(id, { running }); statusObs.set(statuses); }); },
-    async dispose() { await act(async () => { headerRoot.unmount(); root.unmount(); }); for (const off of effects.splice(0).reverse()) { try { off(); } catch (error) {} } for (const r of Object.values({ ...registrations })) { try { if (r && r.dispose) r.dispose(); } catch (error) {} } }
+    async dispose() { await act(async () => { headerRoot.unmount(); overviewRoot.unmount(); root.unmount(); }); for (const off of effects.splice(0).reverse()) { try { off(); } catch (error) {} } for (const list of registeredBySlot.values()) for (const r of list.slice()) { try { if (r && r.dispose) r.dispose(); } catch (error) {} } }
   };
   return h;
 }
@@ -388,8 +408,8 @@ test('conversation header picker follows its + anchor with fixed positioning, cl
 const handoffT = (key) => handoffZh[key] || handoffEn[key] || key;
 const dialogueStart = (dialog) => dialog.querySelector('.aph-btn--primary');
 
-async function mountMergedHandoff(h) {
-  const calls = { created: [], selections: [], prompts: [], releases: 0, fetch: [], retain: null };
+async function mountMergedHandoff(h, options = {}) {
+  const calls = { created: [], selections: [], prompts: [], releases: 0, fetch: [], retain: null, retainCalls: [] };
   const modelSnapshot = {
     status: 'ready',
     groups: [{ id: 'opencode-go', name: 'OpenCode Go', models: [{ id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash 1214', reasoning: { defaultEffort: 'high', efforts: [{ id: 'high', name: 'High' }, { id: 'low', name: 'Low' }] } }] }],
@@ -399,16 +419,16 @@ async function mountMergedHandoff(h) {
   const directory = { store: modelStore, async load() {}, async select(selection) { calls.selections.push(selection); return { ok: true }; } };
   h.ctx.modelDirectories = { directoryFor() { return directory; } };
   h.ctx.uiWorkspace = h.ctx.get('uiWorkspace');
-  const entries = [
+  const entries = options.entries || [
     { type: 'event', event: { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'LATEST_INSTRUCTION_ONLY' }] } } },
     { type: 'event', event: { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'LATEST_REPORT_ONLY' }] } } } }
   ];
   h.ctx.sessions.binding = function () { return { eventSource: { getSnapshot() { return { entries }; } } }; };
   h.ctx.sessions.create = async function (options) { calls.created.push(options); return 'session-handoff-up'; };
   h.ctx.sessions.retain = function (id, opts) {
-    calls.retain = { id, opts };
+    calls.retain = { id, opts }; calls.retainCalls.push({ id, opts });
     return {
-      ready: Promise.resolve({ session: { prompt: async function (content, mode) { calls.prompts.push({ content, mode }); return { ok: true }; } } }),
+      ready: Promise.resolve({ session: { prompt: async function (content, mode) { calls.prompts.push({ content, mode, sessionId: id }); return { ok: true }; } } }),
       release: function () { calls.releases += 1; }
     };
   };
@@ -417,8 +437,17 @@ async function mountMergedHandoff(h) {
   const markdown = '# 源会话\n\nSession file:\n\n' + fence + 'text\n/tmp/source.v4.jsonl.zstd\n' + fence + '\n\nFULL_SOURCE_ONLY_MARKER';
   globalThis.fetch = async function (url, init) {
     calls.fetch.push({ url: String(url), init });
+    if (typeof options.fetch === 'function') {
+      const handled = await options.fetch(String(url), init, calls);
+      if (handled !== undefined) return handled;
+    }
     if (String(url).includes('session.markdown')) return { ok: true, status: 200, text: async function () { return markdown; } };
     if (String(url).includes('handoff-title-refresh')) return { ok: true, status: 200, json: async function () { return { ok: true, title: '交接摘要标题', source: 'provider' }; } };
+    if (String(url).includes('handoff-ledger')) return { ok: true, status: 200, json: async function () { return { ok: true, handoffs: [], returns: [] }; } };
+    if (String(url).includes('handoff-link')) {
+      const sent = init && init.body ? JSON.parse(init.body) : {};
+      return { ok: true, status: 200, json: async function () { return { ok: true, created: true, handoff: { id: 'handoff-test', sourceSessionId: sent.sourceSessionId, targetSessionId: sent.targetSessionId, mode: sent.mode, createdAt: 1, returnId: null } }; } };
+    }
     throw new Error('unexpected fetch ' + url);
   };
   const container = document.createElement('div');
@@ -446,7 +475,7 @@ test('merged bundle handoff dialog starts a Latest-state session and requests it
   const h = await createHarness();
   const app = await mountMergedHandoff(h);
   t.after(async () => { await app.unmount(); await h.dispose(); });
-  const trigger = document.querySelector('.aph-trigger'); assert.ok(trigger); assert.equal(trigger.getAttribute('title'), '交给其他智能体');
+  const trigger = document.querySelector('.aph-trigger:not(.aph-trigger--overview)'); assert.ok(trigger); assert.equal(trigger.getAttribute('title'), '交给其他智能体');
   await h.click(trigger); await h.settle();
   let dialog = document.querySelector('.aph-dialog'); assert.ok(dialog);
   assert.equal(dialog.querySelector('#aph-title').textContent, '交给其他智能体');
@@ -473,7 +502,7 @@ test('merged bundle handoff dialog can select Full record and sends the complete
   const h = await createHarness();
   const app = await mountMergedHandoff(h);
   t.after(async () => { await app.unmount(); await h.dispose(); });
-  await h.click(document.querySelector('.aph-trigger')); await h.settle();
+  await h.click(document.querySelector('.aph-trigger:not(.aph-trigger--overview)')); await h.settle();
   const fields = Array.from(document.querySelectorAll('.aph-field')); assert.equal(fields.length, 2);
   await h.click(fields[1]);
   const options = Array.from(document.querySelectorAll('.aph-context-option')); assert.equal(options.length, 2);
@@ -486,4 +515,248 @@ test('merged bundle handoff dialog can select Full record and sends the complete
   const prompt = app.calls.prompts[0].content[0].text;
   assert.match(prompt, /<原会话完整记录>/); assert.match(prompt, /FULL_SOURCE_ONLY_MARKER/); assert.match(prompt, /\/tmp\/source\.v4\.jsonl\.zstd/);
   assert.equal(app.calls.releases, 1);
+});
+
+const jsonReply = (body) => ({ ok: true, status: 200, json: async function () { return body; } });
+async function setControlValue(h, element, value) {
+  const proto = element.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
+  await act(async function () {
+    setter.call(element, value);
+    element.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    await tick(5);
+  });
+}
+
+test('workbench overview is read-only, filters and searches tabs, previews live state and jumps to a tag', async (t) => {
+  const h = await createHarness({ native: true }); t.after(() => h.dispose());
+  const runtime = h.runtime;
+  await h.run(function () { assert.equal(runtime.openNativeAction('terminal'), true); });
+  await h.settle(5);
+  const terminalState = h.native.terminalViews[0].view.state;
+  let renderRevision = 0;
+  const setTerminal = async function (title, screen, extra) {
+    renderRevision += 1;
+    await act(async function () {
+      terminalState.set({ phase: 'connected', writable: true, info: { state: 'running', title: title, cwd: '/work/project' }, render: { revision: renderRevision, frame: extra || { type: 'snapshot', screen: screen } } });
+      await tick(90);
+    });
+  };
+  await setTerminal('pnpm test --watch', '$ pnpm test --watch\n✓ 74 tests passed\nwatching for changes...');
+  await h.clickPanel('plugins');
+  await h.run(function () { assert.equal(runtime.openPanelChild('github'), true); });
+  await h.settle(5);
+  await h.run(function () { assert.equal(runtime.openNativeAction('browser'), true); });
+  await h.settle(5);
+
+  const command = h.shortcutRegistrations.find(function (entry) { return entry.id === 'tab-workspace.overview'; });
+  assert.ok(command, 'overview shortcut registered through DSH shortcuts');
+  assert.deepEqual(command.defaults['desktop:macos'], { code: 'KeyK', modifiers: ['primary', 'shift'] });
+  assert.equal(command.resolve({ modal: null, region: 'page' }).status, 'handled');
+  const storedBefore = dom.window.localStorage.getItem(STORAGE_KEY);
+  const before = runtime.getSnapshot();
+  await h.run(function () { command.resolve({ modal: null, region: 'page' }).run(); });
+  await h.settle();
+  const panel = document.querySelector('.tvo-panel'); assert.ok(panel, 'overview dialog opens explicitly');
+  assert.equal(panel.querySelector('#tvo-title').textContent, '工作台总览');
+  assert.equal(document.activeElement, panel.querySelector('.tvo-search'), 'search receives initial focus');
+  assert.equal(panel.querySelector('.tvo-searchKbd').textContent, '⌘ ⇧ K', 'the shortcut hint comes from the live shortcut catalog');
+  let groups = Array.from(panel.querySelectorAll('.tvo-group'));
+  assert.equal(groups.length, 2);
+  const pluginsGroup = groups.find(function (g) { return /插件/.test(g.textContent); }); const conversationGroup = groups.find(function (g) { return /会话一/.test(g.textContent); });
+  assert.ok(pluginsGroup && conversationGroup);
+  assert.match(pluginsGroup.textContent, /GitHub/); assert.match(pluginsGroup.textContent, /浏览器/); assert.match(pluginsGroup.textContent, /当前/);
+  assert.match(conversationGroup.textContent, /终端/); assert.match(conversationGroup.textContent, /pnpm test --watch/); assert.match(conversationGroup.textContent, /运行中/);
+  assert.match(panel.querySelector('.tvo-runningSummary').textContent, /1 个正在运行/);
+  assert.match(panel.querySelector('.tvo-filter.is-active').textContent, /全部.*3/);
+
+  await h.click(panel.querySelector('[data-filter="terminal"]')); await h.settle();
+  groups = Array.from(document.querySelectorAll('.tvo-group')); assert.equal(groups.length, 1);
+  assert.equal(document.querySelector('.tvo-previewTitle').textContent, 'pnpm test --watch');
+  assert.match(document.querySelector('.tvo-term').textContent, /74 tests passed/);
+  assert.equal(document.querySelector('.tvo-openBtn').textContent.includes('打开这个标签'), true);
+  await setTerminal('pnpm test --watch', '', { type: 'output', data: '\u001b[32m75 tests passed\u001b[0m\nwatching for changes...' });
+  assert.match(document.querySelector('.tvo-term').textContent, /75 tests passed/, 'incremental terminal output refreshes the cached preview');
+
+  await h.click(document.querySelector('[data-filter="all"]')); await h.settle();
+  const search = document.querySelector('.tvo-search'); assert.equal(document.activeElement, search);
+  await setControlValue(h, search, 'watch');
+  assert.match(document.querySelector('.tvo-resultSummary').textContent, /找到 1 个匹配 · 1 个上下文/);
+  groups = Array.from(document.querySelectorAll('.tvo-group')); assert.equal(groups.length, 1);
+  assert.match(groups[0].querySelector('.tvo-groupCount').textContent, /1 个匹配/);
+  assert.equal(document.querySelectorAll('.tvo-item').length, 1);
+  assert.match(document.querySelector('.tvo-openBtn').textContent, /打开并切到上下文/);
+  await setControlValue(h, search, '浏览器');
+  assert.equal(document.querySelectorAll('.tvo-item').length, 1);
+  assert.match(document.querySelector('.tvo-browserSnap').textContent, /未加载页面/);
+  await setControlValue(h, search, 'zzzz-no-hit');
+  assert.ok(document.querySelector('.tvo-empty'), 'empty result state is shown');
+  assert.equal(document.querySelector('.tvo-openBtn'), null);
+  await h.click(document.querySelector('.tvo-clear')); await h.settle();
+  await h.key(document.querySelector('.tvo-search'), 'Escape'); await h.settle();
+  assert.equal(document.querySelector('.tvo-panel'), null, 'Escape closes the overview');
+  assert.equal(dom.window.localStorage.getItem(STORAGE_KEY), storedBefore, 'opening, searching and closing the overview writes nothing');
+  assert.deepEqual(runtime.getSnapshot().children, before.children); assert.equal(runtime.getSnapshot().activeContextKey, before.activeContextKey);
+
+  await h.run(function () { runtime.openOverview(); }); await h.settle();
+  await h.click(document.querySelector('[data-filter="terminal"]')); await h.settle();
+  assert.equal(document.activeElement, document.querySelector('.tvo-search'));
+  const saved = JSON.parse(dom.window.localStorage.getItem(STORAGE_KEY));
+  await h.key(document.querySelector('.tvo-search'), 'Enter'); await h.settle();
+  assert.equal(document.querySelector('.tvo-panel'), null, 'Enter closes the overview after a successful jump');
+  assert.equal(runtime.getSnapshot().activeContextKey, 'conversation:session-main');
+  assert.equal(runtime.getSnapshot().active, 'tabw:terminal:1', 'the selected tag is restored in its own context');
+  const afterJump = JSON.parse(dom.window.localStorage.getItem(STORAGE_KEY));
+  assert.deepEqual(afterJump.contexts['panel:plugins'], saved.contexts['panel:plugins'], 'other contexts (including active tab and order) are untouched');
+  assert.equal(afterJump.contexts['conversation:session-main'], saved.contexts['conversation:session-main'], 'the native-only context has no persisted panel order to rewrite');
+});
+
+test('handoff source bar opens the editable return dialog and confirmation switches to the original session', async (t) => {
+  const h = await createHarness();
+  const list = h.ctx.sessions.list.getSnapshot();
+  list.byId['session-main'].displayTitle = '回传摘要与 PR 验证';
+  list.byId['session-second'].displayTitle = '交接评审：回传闭环';
+  let handoff = { id: 'h1', sourceSessionId: 'session-second', targetSessionId: 'session-main', mode: 'full', createdAt: 1735000000000, returnId: null };
+  let returned = null; const actions = [];
+  const fetchStub = async function (url, init) {
+    if (url.includes('handoff-ledger')) return jsonReply({ ok: true, handoffs: [handoff], returns: returned ? [returned] : [] });
+    if (url.includes('handoff-return') && !url.includes('handoff-return-action')) {
+      const body = JSON.parse(init.body); actions.push(body);
+      returned = { id: 'r1', handoffId: 'h1', fromSessionId: 'session-main', toSessionId: 'session-second', summary: body.summary, attachments: body.attachments, createdAt: 1735000001000, status: 'delivered', messageId: 'm1', seq: 3 };
+      handoff = { ...handoff, returnId: 'r1' };
+      return jsonReply({ ok: true, alreadyReturned: false, return: returned, handoff: handoff });
+    }
+    return undefined;
+  };
+  const app = await mountMergedHandoff(h, { fetch: fetchStub });
+  t.after(async () => { await app.unmount(); await h.dispose(); });
+  await h.settle(20);
+  const bar = document.querySelector('.ahb-sourcebar'); assert.ok(bar, 'persistent source bar renders in the recipient session');
+  assert.equal(document.querySelector('header[data-window-drag]').getAttribute('data-dsh-tabw-sourcebar'), 'true');
+  assert.match(bar.textContent, /接手自/); assert.match(bar.textContent, /交接评审：回传闭环/); assert.match(bar.textContent, /完整记录/);
+  const returnButton = bar.querySelector('.ahb-returnBtn'); assert.equal(returnButton.disabled, false); assert.match(returnButton.textContent, /回传结果/);
+  await h.click(bar.querySelector('.ahb-briefToggle')); await h.settle();
+  assert.match(document.querySelector('.ahb-briefPop').textContent, /交接简报/); assert.match(document.querySelector('.ahb-briefPop').textContent, /已完整读取原会话记录/);
+  await h.click(document.querySelector('.ahb-briefToggle')); await h.settle(); assert.equal(document.querySelector('.ahb-briefPop'), null);
+
+  await h.click(returnButton); await h.settle();
+  let dialog = document.querySelector('.ahb-returnDialog'); assert.ok(dialog, 'return dialog opens');
+  const textarea = dialog.querySelector('#ahb-return-summary');
+  assert.equal(textarea.value, 'LATEST_REPORT_ONLY', 'draft comes from the recipient latest report');
+  assert.match(dialog.textContent, /把结果带回原会话/); assert.match(dialog.textContent, /交接评审：回传闭环/); assert.match(dialog.textContent, /只追加 · 保留上下文/);
+  assert.equal(dialog.querySelector('[data-attachment="keyResults"]').getAttribute('aria-checked'), 'true');
+  assert.equal(dialog.querySelector('[data-attachment="filesAndCommits"]').getAttribute('aria-checked'), 'true');
+  assert.equal(dialog.querySelector('[data-attachment="fullRecord"]').getAttribute('aria-checked'), 'false');
+  assert.equal(document.getElementById('frame').hasAttribute('inert'), true, 'the page behind the modal is inert');
+  const confirmButton = dialog.querySelector('.ahb-btn--blue');
+  await h.run(function () { confirmButton.focus(); });
+  await h.key(confirmButton, 'Tab');
+  assert.equal(document.activeElement, dialog.querySelector('.ahb-returnClose'), 'Tab is trapped inside the return dialog');
+  const edited = '已完成交接续做，结果如下：\n\n- 合并后的交接已验证通过\n- 自动化测试 74 / 74 通过\n- 可以继续下一步';
+  await setControlValue(h, textarea, edited);
+  await h.click(dialog.querySelector('[data-attachment="fullRecord"]'));
+  assert.equal(dialog.querySelector('[data-attachment="fullRecord"]').getAttribute('aria-checked'), 'true');
+  assert.equal(h.openSessionCalls.length, 0, 'opening the dialog does not navigate');
+  await h.click(dialog.querySelector('.ahb-btn--blue')); await h.settle(30);
+  assert.equal(actions.length, 1, 'confirm sends exactly one delivery request');
+  assert.equal(actions[0].handoffId, 'h1'); assert.equal(actions[0].summary, edited); assert.deepEqual(actions[0].attachments, { keyResults: true, filesAndCommits: true, fullRecord: true });
+  assert.equal(document.querySelector('.ahb-returnDialog'), null, 'dialog closes after delivery');
+  assert.equal(document.getElementById('frame').hasAttribute('inert'), false, 'background is interactive again after closing');
+  assert.deepEqual(h.openSessionCalls, ['session-second'], 'confirmation opens the original session');
+  assert.equal(returnButton.disabled, true, 'the delivered link cannot be returned a second time');
+  assert.match(returnButton.textContent, /已回传/);
+});
+
+function returnRecordFixture(overrides = {}) {
+  return {
+    returnId: 'r1', handoffId: 'h1', fromSessionId: 'session-handoff-up', fromTitle: '回传摘要与 PR 验证',
+    toSessionId: 'session-second', toTitle: '交接评审：回传闭环',
+    summary: '已完成交接续做，结果如下：\n\n- 合并后的最新状态已验证通过\n- 自动化测试 74 / 74 通过',
+    attachments: { keyResults: true, filesAndCommits: true, fullRecord: false, repo: { cwd: '/work', head: 'ca3afb4', changes: [{ status: 'M', path: 'src/a.js' }] } },
+    createdAt: 1735000000000, deliveredAt: 1735000000000, seq: 7, time: 1735000000000,
+    ...overrides,
+    id: overrides.id || overrides.returnId || 'r1',
+  };
+}
+
+async function mountReturnCard(h, record) {
+  const calls = { reads: 0, retain: [], prompts: [], releases: 0, actions: [] };
+  let status = 'delivered';
+  let handoff = { id: record.handoffId, sourceSessionId: record.toSessionId, targetSessionId: record.fromSessionId, mode: 'latest', createdAt: 1, returnId: record.returnId };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async function (url, init) {
+    const target = String(url);
+    if (target.includes('handoff-ledger')) { calls.reads += 1; return jsonReply({ ok: true, handoffs: [handoff], returns: [{ ...record, status: status }] }); }
+    if (target.includes('handoff-return-action')) {
+      const body = JSON.parse(init.body); calls.actions.push(body);
+      status = body.action === 'keep' ? 'kept' : 'continued';
+      return jsonReply({ ok: true, return: { ...record, status: status } });
+    }
+    throw new Error('unexpected fetch ' + target);
+  };
+  h.ctx.sessions.retain = function (id, opts) {
+    calls.retain.push({ id, opts });
+    return {
+      ready: Promise.resolve({ session: { prompt: async function (content, mode) { calls.prompts.push({ content, mode }); return { ok: true }; } } }),
+      release: function () { calls.releases += 1; },
+    };
+  };
+  const container = document.createElement('div'); document.body.appendChild(container); const root = createRoot(container);
+  const registration = h.registrations['conversation.chat.node']; assert.ok(registration, 'conversation.chat.node registration exists');
+  await act(async function () {
+    root.render(React.createElement(registration.component, { node: { data: record, kind: 'handoff-return', key: 'return:' + record.returnId, id: record.returnId }, t: handoffT }));
+    await tick(5);
+  });
+  await h.settle(15);
+  let unmounted = false;
+  return { calls, root, container, unmount: async function () { if (unmounted) return; unmounted = true; await act(async function () { root.unmount(); }); container.remove(); globalThis.fetch = originalFetch; } };
+}
+
+test('delivered return card keeps the original agent idle until the person explicitly continues it', async (t) => {
+  const h = await createHarness(); const app = await mountReturnCard(h, returnRecordFixture());
+  t.after(async () => { await app.unmount(); await h.dispose(); });
+  const node = document.querySelector('.ahb-returnNode'); assert.ok(node);
+  assert.equal(node.getAttribute('data-return-status'), 'delivered');
+  assert.equal(app.calls.reads >= 1, true); assert.equal(app.calls.retain.length, 0, 'delivery alone never retains or resumes the original agent'); assert.equal(app.calls.prompts.length, 0);
+  assert.equal(node.querySelector('.ahb-returnPill').textContent, '回传结果');
+  assert.match(node.querySelector('.ahb-returnParaLead').textContent, /已完成交接续做，结果如下/);
+  assert.equal(node.querySelectorAll('.ahb-returnBullet').length, 2);
+  assert.match(node.querySelector('.ahb-returnMeta').textContent, /附带：关键验证结果、文件与提交 ca3afb4/);
+  assert.match(node.querySelector('.ahb-returnMeta').textContent, /摘要可在原会话中继续引用/);
+  assert.equal(node.querySelector('.ahb-returnActionsTitle').textContent, '回传摘要已送达');
+  assert.match(node.querySelector('.ahb-returnActionsLead').textContent, /原智能体不会自动继续/);
+  const buttons = Array.from(node.querySelectorAll('.ahb-returnActionsButtons button')); assert.deepEqual(buttons.map(b => b.textContent.replace(/\s+/g, ' ').trim()), ['仅保留', '让原智能体继续']);
+
+  await h.click(node.querySelector('.ahb-btn--continue')); await h.settle(25);
+  assert.equal(app.calls.retain.length, 1, 'continue retains the original session once');
+  assert.equal(app.calls.retain[0].id, 'session-second'); assert.deepEqual(app.calls.retain[0].opts, { source: 'controllerOperation', connection: true });
+  assert.equal(app.calls.prompts.length, 1); assert.equal(app.calls.prompts[0].mode, 'queue');
+  const sent = app.calls.prompts[0].content[0].text;
+  assert.match(sent, /我已查看接手会话「回传摘要与 PR 验证」的回传摘要/); assert.match(sent, /继续推进原任务/);
+  assert.equal(app.calls.releases, 1);
+  assert.deepEqual(app.calls.actions, [{ returnId: 'r1', action: 'continue' }]);
+  assert.equal(document.querySelector('.ahb-returnNode').getAttribute('data-return-status'), 'continued');
+  assert.equal(document.querySelector('.ahb-returnActions'), null);
+  assert.match(document.querySelector('.ahb-returnSettled').textContent, /已让原智能体继续/);
+});
+
+test('keeping a returned summary hides the prompt strip and never starts the original agent', async (t) => {
+  const h = await createHarness(); const app = await mountReturnCard(h, returnRecordFixture({ returnId: 'r2' }));
+  t.after(async () => { await app.unmount(); await h.dispose(); });
+  const keep = document.querySelector('.ahb-returnActions .ahb-btn--ghost'); assert.ok(keep);
+  await h.click(keep); await h.settle(25);
+  assert.deepEqual(app.calls.actions, [{ returnId: 'r2', action: 'keep' }]);
+  assert.equal(app.calls.retain.length, 0); assert.equal(app.calls.prompts.length, 0);
+  assert.equal(document.querySelector('.ahb-returnNode').getAttribute('data-return-status'), 'kept');
+  assert.equal(document.querySelector('.ahb-returnActions'), null);
+  assert.match(document.querySelector('.ahb-returnSettled').textContent, /已保留 · 原智能体未启动/);
+  assert.ok(document.querySelector('.ahb-returnCard'), 'the delivered summary itself stays in the transcript');
+  const continueAfterKeep = document.querySelector('.ahb-returnSettledRow .ahb-btn--continue');
+  assert.ok(continueAfterKeep, 'keeping is not a dead end: the person can still explicitly continue');
+  await h.click(continueAfterKeep); await h.settle(25);
+  assert.equal(app.calls.prompts.length, 1, 'continue after keep sends one follow-up only when clicked');
+  assert.equal(app.calls.retain.length, 1);
+  assert.deepEqual(app.calls.actions, [{ returnId: 'r2', action: 'keep' }, { returnId: 'r2', action: 'continue' }]);
+  assert.equal(document.querySelector('.ahb-returnNode').getAttribute('data-return-status'), 'continued');
+  assert.equal(document.querySelector('.ahb-returnSettledRow .ahb-btn--continue'), null);
 });

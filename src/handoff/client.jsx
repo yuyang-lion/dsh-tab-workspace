@@ -9,6 +9,11 @@ import {
 } from './logic.js'
 import { launchHandoff, refreshSummaryTitle } from './handoff.js'
 import { HANDOFF_ICON } from './icon.js'
+import { createHandoffLedgerClient, handoffForTarget } from './ledger-client.js'
+import { buildContinuePrompt, draftReturnSummary } from './return-logic.js'
+import { createHandoffReturnNodeDefinition } from './return-node.js'
+import { HandoffSourceBar, HandoffSourceStatusBar, HandoffReturnDialog, HandoffReturnNodeView } from './return-ui.jsx'
+import { RETURN_NODE_KIND } from './return-node.js'
 
 export const inject = ['slots', 'locale', 'sessions', 'uiWorkspace', 'modelDirectories']
 
@@ -36,8 +41,84 @@ function withEffort(selection, effort) {
   return next
 }
 
-export function apply(ctx) {
+function entriesFromContext(ctx, sessionId) {
+  try {
+    const binding = ctx.sessions.binding(sessionId)
+    const window = binding && binding.eventSource ? binding.eventSource.getSnapshot() : undefined
+    return window && Array.isArray(window.entries) ? window.entries : []
+  } catch (error) { return [] }
+}
+
+function overviewKeysFromCatalog(catalog) {
+  try {
+    const entry = Array.isArray(catalog) ? catalog.find(function (item) { return item && item.id === 'tab-workspace.overview' }) : undefined
+    return entry && Array.isArray(entry.keys) && entry.keys.length > 0 ? entry.keys.join(' ') : ''
+  } catch (error) { return '' }
+}
+function fallbackOverviewShortcutText() {
+  try {
+    const platform = typeof navigator !== 'undefined' ? String(navigator.platform || navigator.userAgent || '') : ''
+    return /mac|iphone|ipad/i.test(platform) ? '⌘ ⇧ K' : 'Ctrl ⇧ K'
+  } catch (error) { return 'Ctrl ⇧ K' }
+}
+
+/** Explicit follow-up: send the continue prompt through the normal user-input path. */
+async function continueOriginalSession(ctx, sessionId, fromTitle) {
+  const reference = ctx.sessions.retain(sessionId, { source: 'controllerOperation', connection: true })
+  try {
+    const binding = await reference.ready
+    if (!binding || !binding.session || typeof binding.session.prompt !== 'function') throw new Error('session input unavailable')
+    const accepted = await binding.session.prompt([{ type: 'text', text: buildContinuePrompt(fromTitle) }], 'queue')
+    if (!accepted || accepted.ok !== true) {
+      const detail = accepted && accepted.error ? (accepted.error.code || accepted.error.message || 'prompt rejected') : 'prompt rejected'
+      throw new Error(detail)
+    }
+    return accepted
+  } finally {
+    try { reference.release() } catch (error) {}
+  }
+}
+
+export function apply(ctx, options = {}) {
+  const overviewRuntime = options.runtime || null
+  const shortcutCatalog = ctx.shortcuts && ctx.shortcuts.catalog && typeof ctx.shortcuts.catalog.subscribe === 'function' ? ctx.shortcuts.catalog : null
+  const ledger = createHandoffLedgerClient()
   ctx.effect(function () { return ctx.locale.register(NS, { zh: zh, en: en }) }, 'dsh-tab-workspace: handoff dictionaries')
+
+  try {
+    if (ctx.uiConversation && ctx.uiConversation.events && typeof ctx.uiConversation.events.register === 'function') {
+      ctx.effect(function () {
+        return ctx.uiConversation.events.register(createHandoffReturnNodeDefinition())
+      }, 'dsh-tab-workspace: handoff return conversation node')
+    }
+  } catch (error) {
+    console.warn('[dsh-tab-workspace] handoff return conversation node unavailable', error)
+  }
+
+  async function keepReturn(record) {
+    return ledger.setReturnAction(record.returnId, 'keep')
+  }
+  async function continueReturn(record) {
+    await continueOriginalSession(ctx, record.toSessionId, record.fromTitle)
+    try { await ledger.setReturnAction(record.returnId, 'continue') } catch (error) {
+      console.warn('[dsh-tab-workspace] handoff return continue state unavailable', error)
+    }
+  }
+  function HandoffReturnNode(props) {
+    return <HandoffReturnNodeView {...props} ledger={ledger} onKeep={keepReturn} onContinue={continueReturn} />
+  }
+  try {
+    ctx.effect(function () {
+      return ctx.slots.inject('conversation.chat.node', function () {
+        return ctx.slots.register({
+          name: 'conversation.chat.node', key: RETURN_NODE_KIND, locale: NS, order: 100,
+        }, HandoffReturnNode)
+      })
+    }, 'dsh-tab-workspace: handoff return chat card')
+  } catch (error) {
+    console.warn('[dsh-tab-workspace] handoff return chat card unavailable', error)
+  }
+
   ctx.effect(function () {
     return ctx.slots.inject('conversation.session.header.utilities', function () {
       return ctx.slots.register({
@@ -56,8 +137,20 @@ export function apply(ctx) {
             loadModels: function () { return ctx.modelDirectories.directoryFor(sessionId).load() },
             fetchTranscript: function (signal) { return fetchTranscript(sessionId, signal) },
             getLatest: function () { return latestFromContext(ctx, sessionId) },
+            getReturnDraft: function () { return draftReturnSummary(entriesFromContext(ctx, sessionId)) },
+            ledger: ledger,
+            overviewRuntime: overviewRuntime,
+            shortcutCatalog: shortcutCatalog,
+            openSession: function (targetId) {
+              try { ctx.uiWorkspace.openSession(targetId) } catch (error) { console.warn('[dsh-tab-workspace] could not open source session', error) }
+            },
             launch: async function (spec) {
               const newId = await launchHandoff(ctx, sessionId, spec)
+              try {
+                await ledger.recordLink({ sourceSessionId: sessionId, targetSessionId: newId, mode: spec.mode === 'full' ? 'full' : 'latest' })
+              } catch (error) {
+                console.warn('[dsh-tab-workspace] handoff link ledger unavailable', error)
+              }
               // Let DSH's summary provider name the session instead of the model name.
               refreshSummaryTitle(newId).catch(function (error) {
                 console.warn('[dsh-tab-workspace] handoff summary title refresh unavailable', error)
@@ -98,28 +191,91 @@ function SearchIcon() {
   return <svg className="aph-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" strokeWidth="1.8" /><path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
 }
 function Spinner() { return <span className="aph-spinner" aria-hidden="true" /> }
+function OverviewIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+      <rect x="2.2" y="2.6" width="11.6" height="3.1" rx="1.1" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="2.2" y="6.9" width="11.6" height="3.1" rx="1.1" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M3.1 12.2h6.2M3.1 13.8h3.9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  )
+}
+function OverviewTriggerButton({ runtime, t, shortcutCatalog }) {
+  const snapshot = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot)
+  const subscribeShortcut = useCallback(function (onChange) { return shortcutCatalog && typeof shortcutCatalog.subscribe === 'function' ? shortcutCatalog.subscribe(onChange) : function () {} }, [shortcutCatalog])
+  const getShortcutCatalog = useCallback(function () { return shortcutCatalog && typeof shortcutCatalog.getSnapshot === 'function' ? shortcutCatalog.getSnapshot() : null }, [shortcutCatalog])
+  const shortcutList = useSyncExternalStore(subscribeShortcut, getShortcutCatalog)
+  const shortcut = overviewKeysFromCatalog(shortcutList) || fallbackOverviewShortcutText()
+  const title = t('overviewTitle') + (shortcut ? ' · ' + shortcut : '')
+  return (
+    <button type="button" className="aph-trigger aph-trigger--overview" aria-label={t('overviewTitle')} aria-haspopup="dialog"
+      aria-expanded={snapshot && snapshot.overviewOpen ? 'true' : 'false'} title={title} onClick={function () { runtime.openOverview() }}>
+      <OverviewIcon />
+    </button>
+  )
+}
 
 function HandoffAction(props) {
-  const { t, sessionId, useSessions, useWorkspaces, modelStore, loadModels, fetchTranscript: readTranscript, getLatest, launch, unread = false } = props
+  const { t, sessionId, useSessions, useWorkspaces, modelStore, loadModels, fetchTranscript: readTranscript, getLatest, getReturnDraft, launch, ledger, overviewRuntime, shortcutCatalog, openSession, unread = false } = props
   const sessions = useSessions(function (state) { return state })
   const workspaces = useWorkspaces(function (state) { return state })
   const [open, setOpen] = useState(false)
+  const [returnOpen, setReturnOpen] = useState(false)
+  const [returnDraft, setReturnDraft] = useState('')
+  const [ledgerFailure, setLedgerFailure] = useState(false)
+  const [ledgerTick, setLedgerTick] = useState(0)
+  const triggerRef = useRef(null)
   const subscribe = useCallback(function (onChange) { return modelStore ? modelStore.subscribe(onChange) : function () {} }, [modelStore])
   const getSnapshot = useCallback(function () { return modelStore ? modelStore.getSnapshot() : undefined }, [modelStore])
   const modelState = useSyncExternalStore(subscribe, getSnapshot)
+  const ledgerState = useSyncExternalStore(ledger.subscribe, ledger.getSnapshot)
+  useEffect(function () {
+    if (!sessionId) return undefined
+    let alive = true
+    setLedgerFailure(false)
+    Promise.resolve().then(function () { return ledger.refreshSession(sessionId) }).catch(function (error) {
+      if (!alive) return
+      setLedgerFailure(true)
+      console.warn('[dsh-tab-workspace] handoff ledger unavailable', error)
+    })
+    return function () { alive = false }
+  }, [ledger, sessionId, ledgerTick])
   if (!sessionId) return null
   const session = sessions && sessions.byId ? sessions.byId[sessionId] : undefined
   if (!session) return null
   const workspace = workspaces && Array.isArray(workspaces.items)
     ? workspaces.items.find(function (item) { return Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId) })
     : undefined
+  const handoff = handoffForTarget(ledgerState, sessionId)
+  const sourceSummary = handoff && sessions && sessions.byId ? sessions.byId[handoff.sourceSessionId] : undefined
+  const sourceTitle = sourceSummary && typeof sourceSummary.displayTitle === 'string' && sourceSummary.displayTitle.trim()
+    ? sourceSummary.displayTitle : (handoff ? handoff.sourceSessionId : '')
+  const draftSessionTitle = typeof session.displayTitle === 'string' && session.displayTitle.trim() ? session.displayTitle : t('returnUntitled')
+
+  function openReturnDialog() {
+    setReturnDraft(typeof getReturnDraft === 'function' ? getReturnDraft() : '')
+    setReturnOpen(true)
+  }
+  function handleDelivered(payload) {
+    setReturnOpen(false)
+    const target = payload && payload.handoff ? payload.handoff : handoff
+    if (target && typeof openSession === 'function') openSession(target.sourceSessionId)
+  }
+
   return (
     <React.Fragment>
       <style>{css}</style>
-      <button type="button" className="aph-trigger" aria-label={t('action')} title={t('action')} onClick={function () { setOpen(true) }}>
+      {overviewRuntime ? <OverviewTriggerButton runtime={overviewRuntime} t={t} shortcutCatalog={shortcutCatalog} /> : null}
+      <button type="button" ref={triggerRef} className="aph-trigger" aria-label={t('action')} title={t('action')} onClick={function () { setOpen(true) }}>
         <HandoffIcon />
         {unread ? <span className="aph-trigger-dot" aria-hidden="true" /> : null}
       </button>
+      {handoff ? (
+        <HandoffSourceBar t={t} handoff={handoff} sourceTitle={sourceTitle} ledgerState={ledgerState}
+          anchorRef={triggerRef} openSession={openSession} onReturn={openReturnDialog} />
+      ) : ledgerFailure ? (
+        <HandoffSourceStatusBar t={t} anchorRef={triggerRef} onRetry={function () { setLedgerTick(function (n) { return n + 1 }) }} />
+      ) : null}
       {open ? createPortal(
         <HandoffDialog
           t={t}
@@ -134,6 +290,13 @@ function HandoffAction(props) {
           onClose={function () { setOpen(false) }}
         />,
         document.body,
+      ) : null}
+      {returnOpen && handoff ? (
+        <HandoffReturnDialog
+          t={t} handoff={handoff} fromTitle={draftSessionTitle} toTitle={sourceTitle}
+          draftDefault={returnDraft} ledger={ledger}
+          onClose={function () { setReturnOpen(false) }} onDelivered={handleDelivered}
+        />
       ) : null}
     </React.Fragment>
   )
@@ -241,7 +404,7 @@ function HandoffDialog({ t, session, workspace, sessions, modelState, loadModels
     })
     const selection = withEffort(activeSelection, activeEffort)
     try {
-      await launch({ workspaceId: workspace.workspaceId, selection: selection, prompt: prompt })
+      await launch({ workspaceId: workspace.workspaceId, selection: selection, prompt: prompt, mode: mode })
       onClose()
     } catch (error) {
       setBusy(false)

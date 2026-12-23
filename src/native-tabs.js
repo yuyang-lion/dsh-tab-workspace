@@ -5,6 +5,7 @@
  * lifecycle owned by this tab strip.
  */
 import * as React from 'react';
+import { appendTerminalOutput } from './overview/logic.js';
 
 const h = React.createElement;
 const PREFIXES = { terminal: 'tabw:terminal:', browser: 'tabw:browser:' };
@@ -127,6 +128,10 @@ export function createNativeTabsHost(ctx, options) {
   options = options || {};
   const records = new Map();
   let nextId = 0;
+  function notifyActivity() {
+    if (disposed) return;
+    try { if (typeof options.onActivity === 'function') options.onActivity(); } catch (error) {}
+  }
   let disposed = false;
   let retentionInstalled = false;
   let retainedSidebarTabs = [];
@@ -261,7 +266,29 @@ export function createNativeTabsHost(ctx, options) {
     const useTheme = function (selector) { return useObservable(record.theme, selector); };
     const terminalView = function (key) { return key === id ? view : undefined; };
     const namespace = entry.locale || 'sidebarTerminal';
-    record = { id: id, kind: 'terminal', sessionId: sessionId, contentId: contentId, view: view, abort: abort, theme: themeSource(), entry: entry };
+    record = { id: id, kind: 'terminal', sessionId: sessionId, contentId: contentId, view: view, abort: abort, theme: themeSource(), entry: entry, lastScreen: '', lastRenderRevision: -1, previewTitle: '', running: false, cwd: '', unsubscribeState: null };
+    function refreshTerminalPreview() {
+      if (disposed) return;
+      let state;
+      try { state = view.state && typeof view.state.getSnapshot === 'function' ? view.state.getSnapshot() : undefined; } catch (error) { state = undefined; }
+      if (!state) return;
+      const render = state.render;
+      if (render && render.frame && render.revision !== record.lastRenderRevision) {
+        record.lastRenderRevision = render.revision;
+        if (render.frame.type === 'snapshot' && typeof render.frame.screen === 'string') {
+          record.lastScreen = render.frame.screen;
+        } else if (render.frame.type === 'output' && typeof render.frame.data === 'string') {
+          record.lastScreen = appendTerminalOutput(record.lastScreen, render.frame.data, 24000);
+        }
+      }
+      const info = state.info;
+      record.previewTitle = info && typeof info.title === 'string' && info.title.trim() ? info.title.trim() : (typeof state.title === 'string' ? state.title.trim() : '');
+      record.cwd = info && typeof info.cwd === 'string' ? info.cwd : '';
+      record.running = !!(info && info.state === 'running' && state.phase === 'connected');
+      notifyActivity();
+    }
+    try { record.unsubscribeState = view.state && typeof view.state.subscribe === 'function' ? view.state.subscribe(refreshTerminalPreview) : null; } catch (error) { record.unsubscribeState = null; }
+    refreshTerminalPreview();
     function Panel() {
       useLocaleRevision(ctx);
       const t = ctx.locale.bind(namespace);
@@ -302,7 +329,38 @@ export function createNativeTabsHost(ctx, options) {
       return useObservable(source, selector);
     };
     const namespace = entry.locale || 'sidebarBrowser';
-    const record = { id: id, kind: 'browser', sessionId: sessionId, contentId: id, abort: abort, entry: entry };
+    const record = { id: id, kind: 'browser', sessionId: sessionId, contentId: id, abort: abort, entry: entry, previewTitle: '', url: initialUrl || '', loading: false, running: false, issue: '', unsubscribeState: null };
+    let browserStateSource;
+    try { browserStateSource = injected.keyedHooks && typeof injected.keyedHooks.browserState === 'function' ? injected.keyedHooks.browserState(id) : undefined; } catch (error) { browserStateSource = undefined; }
+    function refreshBrowserPreview() {
+      if (disposed) return;
+      let state;
+      try { state = browserStateSource && typeof browserStateSource.getSnapshot === 'function' ? browserStateSource.getSnapshot() : undefined; } catch (error) { state = undefined; }
+      if (state && state.frame) {
+        const target = state.frame.target;
+        if (target) {
+          if (typeof target.title === 'string' && target.title.trim()) record.previewTitle = target.title.trim();
+          if (typeof target.url === 'string' && target.url) record.url = target.url;
+        }
+        record.loading = state.frame.loading === true;
+        record.issue = state.frame.error && typeof state.frame.error.description === 'string' ? state.frame.error.description : '';
+      } else if (store && typeof store.getSnapshot === 'function') {
+        try {
+          const stored = store.getSnapshot();
+          const saved = stored && stored.byTab ? stored.byTab[id] : undefined;
+          const entries = saved && Array.isArray(saved.entries) ? saved.entries : [];
+          const target = entries[typeof saved.index === 'number' ? saved.index : entries.length - 1];
+          if (target) {
+            if (typeof target.title === 'string' && target.title.trim()) record.previewTitle = target.title.trim();
+            if (typeof target.url === 'string' && target.url) record.url = target.url;
+          }
+        } catch (error) {}
+      }
+      record.running = record.loading === true;
+      notifyActivity();
+    }
+    try { record.unsubscribeState = browserStateSource && typeof browserStateSource.subscribe === 'function' ? browserStateSource.subscribe(refreshBrowserPreview) : null; } catch (error) { record.unsubscribeState = null; }
+    refreshBrowserPreview();
     function Panel() {
       useLocaleRevision(ctx);
       const t = ctx.locale.bind(namespace);
@@ -339,6 +397,7 @@ export function createNativeTabsHost(ctx, options) {
     const record = records.get(id);
     if (!record) return false;
     records.delete(id);
+    try { if (typeof record.unsubscribeState === 'function') record.unsubscribeState(); } catch (error) {}
     try { record.abort.abort(); } catch (error) {}
     try { if (record.kind === 'terminal' && record.view && terminalsService) terminalsService.close(record.sessionId, record.id, record.contentId, record.view.id); } catch (error) {}
     try { record.slotDispose(); } catch (error) {}
@@ -352,10 +411,26 @@ export function createNativeTabsHost(ctx, options) {
     restoreTerminalRetention();
   }
 
+  function preview(id) {
+    const record = records.get(id);
+    if (!record || disposed) return undefined;
+    if (record.kind === 'terminal') {
+      return {
+        kind: 'terminal', title: record.previewTitle || '', running: record.running === true,
+        lines: record.lastScreen || '', cwd: record.cwd || '',
+      };
+    }
+    return {
+      kind: 'browser', title: record.previewTitle || '', running: record.running === true,
+      loading: record.loading === true, url: record.url || '', issue: record.issue || '',
+    };
+  }
+
   return {
     create: create,
     dispose: dispose,
     disposeAll: disposeAll,
+    preview: preview,
     has: function (id) { return records.has(id); }
   };
 }

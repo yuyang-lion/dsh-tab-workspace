@@ -11,12 +11,13 @@
 
 DSH normally swaps one global panel into the main content area at a time. Tab Workspace adds a compact tab strip above that area: click several left-sidebar menus and each becomes a tab you can return to, close, or add from a `+` picker.
 
-> **v0.4.0 development candidate (2026-12-23):** this branch implements **context-scoped tabs** for each left-sidebar menu and conversation, scoped `+` children, DSH's native conversation header action slot, and the merged **Hand off to another agent** flow. It is committed to source control but **not published or released**; npm **0.3.0** remains `latest`, and the legacy feature descriptions below describe the published global-tab behavior. See the [v0.4 implementation notes](docs/v0.4/IMPLEMENTATION-NOTES.md) for scope, evidence and remaining release gaps.
+> **v0.5.0 development candidate (2026-12-23):** this unreleased branch implements Figma 09's **workbench overview** (a temporary read-only navigator across contexts: grouping, type filters, search, running hints, live snapshots and keyboard jumps) and **handoff return** (a persistent source bar on the recipient session, editable summary with optional references, an attributed summary card appended to the original session, and an explicit Keep / Let the original agent continue choice). Delivery never starts the original agent; only pressing Continue sends a follow-up prompt. The v0.4 context-scoped tabs and handoff flow remain part of this candidate line. It is **not published or released**; npm **0.3.0** remains `latest`. See the [v0.5 feature notes](docs/v0.5/OVERVIEW-AND-RELAY.md) for scope, evidence and open questions.
 
 ## Status
 
 - **v0.3.0 — public preview** (December 2026): adds a running indicator to the Chat tab.
-- **v0.4.0 development candidate** (December 2026) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. The former standalone **dsh-agent-handoff** plugin is now merged into this package: its header action, model/effort picker, Latest state / Full record context modes and new-session flow are included. **74/74** automated tests pass. Source and docs are committed here and the package version is bumped to `0.4.0` for this candidate, but it has **not** been published (npm `latest` remains `0.3.0`); several Desktop/upgrade checks remain open.
+- **v0.5.0 development candidate** (December 2026) — adds the cross-context workbench overview and handoff return (09A–09E). The same unreleased line includes the v0.4 context-scoped tabs and merged handoff flow with summary-title retry. **102/102** automated tests and `npm run verify` pass; an isolated DSH Web 0.3.0-rc.4 run verified the overview in the real UI, while remaining live return checks are listed in the [v0.5 notes](docs/v0.5/OVERVIEW-AND-RELAY.md). The source package is `0.5.0` (candidate, not published; npm `latest` remains `0.3.0`).
+- **v0.4.0 context-scoped tabs and handoff** (now part of the v0.5 candidate line) — each left-sidebar menu or conversation owns its own tab strip; `+` adds scoped terminal/browser/panel children, and a native conversation-header `+` action renders through a portal. The former standalone **dsh-agent-handoff** plugin is now merged into this package: its header action, model/effort picker, Latest state / Full record context modes and new-session flow are included. The original v0.4 baseline passed 74 tests.
 - Verified on DSH Desktop **0.3.0-rc.4** on macOS (core 0.1 baseline). The real 0.2 pointer/persistence smoke (drag, context menu, reopen, reload) ran on npm **0.2.1** in DSH Web 0.3.0-rc.4 with Chromium on macOS; **0.2.2** passed the automated gate plus a clean-profile npm install. **0.3.0** passes the automated gate (49 tests), is published on npm as `latest` with SLSA provenance, and was installed by exact version in a fresh isolated DSH Web profile where the tab bar loaded in Chromium. Running-state toggles are covered by the built bundle in jsdom with simulated DSH activity sources; a real running/completed-turn visual smoke and a native Desktop recheck remain open. Windows, Linux and other browsers were not tested yet; see [Compatibility](docs/COMPATIBILITY.md).
 - The public package is published on npm as `dsh-tab-workspace` (current `latest`: 0.3.0). You can also install from GitHub source as shown below.
 - Roadmap and 1.0 scope: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -32,6 +33,17 @@ The product design is public in Figma (view access). The file includes the base 
 [Open the revised + actions proposal](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) · [Open the handoff prototype — 07](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)
 
 [![DSH Tab Workspace interaction and states board](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+### Workbench overview and handoff return (v0.5 / Figma 09)
+
+The v0.5 candidate adds two independent capabilities on top of scoped `+` children and handoff:
+
+- **Workbench overview:** invoked explicitly from the conversation header / global-panel tab strip or with `Mod+Shift+K`. It groups terminal/browser/panel children by context, filters by type, searches labels/types/context names, shows existing running/loading hints and live snapshots, and opens the selected tag with Enter. It is read-only: no merges, migrations or rewritten ownership, and other contexts keep their order and persisted state.
+- **Handoff return:** the recipient session shows a persistent source bar and Return result entry. The editable dialog optionally adds Key results / Files & commits / Full transcript references; confirmation appends an attributed summary card to the original session. Choose Keep only or Let the original agent continue — delivery itself never starts the agent.
+
+[Open Figma page 09](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=66-30) · [Implementation notes and open questions](docs/v0.5/OVERVIEW-AND-RELAY.md)
+
+Still pending product confirmation: the default action after delivery (this version waits for the explicit Continue click), the overview's default sort (this version: most recently used first), and multiple returns on one handoff chain (this version: one return per handoff link).
 
 ### v0.4 context-scoped tabs prototype
 
@@ -186,7 +198,7 @@ npm run check     # package/repository readiness checks
 npm run verify    # build + test + check
 ```
 
-Edit files in [src/](src/); [client.js](client.js) is generated by the build — do not hand-edit it. The v0.4 candidate currently passes **74 automated tests** (54 existing + 18 migrated handoff tests + 2 merged handoff UI integration tests), including `npm run verify` build and repository checks. Detailed handoff notes: [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md).
+Edit files in [src/](src/); [client.js](client.js) is generated by the build — do not hand-edit it. The v0.5 candidate currently passes **102 automated tests** (including v0.4 context-tab and handoff coverage plus v0.5 overview, ledger, return-route and built-bundle UI tests), including `npm run verify` build and repository checks. Detailed notes: [docs/v0.5/OVERVIEW-AND-RELAY.md](docs/v0.5/OVERVIEW-AND-RELAY.md) and [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md).
 
 ## Contributing, security and license
 

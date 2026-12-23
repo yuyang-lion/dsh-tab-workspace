@@ -15,6 +15,7 @@ import {
   setActiveTab, isValidId, emptyLayout
 } from './state.js';
 import { createNativeTabsHost, isNativeTabId } from './native-tabs.js';
+import { terminalPreviewLines } from './overview/logic.js';
 
 function defaultStorage() {
   try { return typeof window !== 'undefined' ? window.localStorage : null; } catch (error) { return null; }
@@ -238,6 +239,12 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   const closedByContext = new Map();
   let revision = 0;
   let snapshot = null;
+  let overviewOpen = false;
+  let overviewRevision = 0;
+  let overviewSnapshot = null;
+  let overviewDirty = true;
+  let overviewNotifyTimer = 0;
+  const overviewListeners = new Set();
 
   function getCatalog() { return getCatalogFor(ctx); }
 
@@ -332,6 +339,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
       rootLabel: rootLabel,
       rootIcon: rootIcon,
       overlayVisible: overlayVisible,
+      overviewOpen: overviewOpen,
       nativeActions: nativeActions,
       maxChildren: MAX_CHILDREN,
       maxLiveNative: MAX_LIVE_NATIVE,
@@ -346,6 +354,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     snapshot = makeSnapshot(revision);
     const current = Array.from(listeners);
     for (let i = 0; i < current.length; i += 1) { try { current[i](); } catch (error) {} }
+    refreshOverviewNow();
     scheduleLogicalSidebarSync();
   }
 
@@ -635,7 +644,8 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     nativeHost = createNativeTabsHost(ctx, {
       getSessionId: function () { return readActiveSessionId(ctx); },
       openFromContent: function (kind, childOptions) { return openNativeAction(kind, childOptions || {}); },
-      closeTab: function (id) { closeTab(id); }
+      closeTab: function (id) { closeTab(id); },
+      onActivity: function () { scheduleOverviewRefresh(70); }
     });
     return nativeHost;
   }
@@ -802,6 +812,156 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     return readConversationRunning(ctx);
   }
 
+  function notifyOverviewListeners() {
+    const current = Array.from(overviewListeners);
+    for (let i = 0; i < current.length; i += 1) { try { current[i](); } catch (error) {} }
+  }
+
+  function refreshOverviewNow() {
+    overviewDirty = true;
+    if (overviewListeners.size > 0) notifyOverviewListeners();
+  }
+
+  function scheduleOverviewRefresh(delay) {
+    if (!started || stopped || overviewNotifyTimer) return;
+    overviewNotifyTimer = setTimeout(function () {
+      overviewNotifyTimer = 0;
+      if (!started || stopped) return;
+      overviewDirty = true;
+      if (overviewOpen) notifyOverviewListeners();
+    }, typeof delay === 'number' ? delay : 70);
+  }
+
+  // Read-only projection: the overview never mutates tab ownership or order.
+  function buildOverviewContexts() {
+    const catalog = getCatalog();
+    let list;
+    try {
+      const sessions = readService(ctx, 'sessions');
+      list = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : undefined;
+    } catch (error) { list = undefined; }
+    const byId = list && list.byId ? list.byId : {};
+    const keys = Object.keys(state.contexts).sort(function (a, b) {
+      return (state.contexts[b].seen || 0) - (state.contexts[a].seen || 0);
+    });
+    const contexts = [];
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      const parsed = parseContextKey(key);
+      if (!parsed) continue;
+      const layout = state.contexts[key];
+      if (!layout || layout.children.length === 0) continue;
+      let title = '';
+      let badge = '';
+      if (parsed.kind === 'conversation') {
+        const summary = byId[parsed.id];
+        if (!summary) continue;
+        title = typeof summary.displayTitle === 'string' && summary.displayTitle.trim() ? summary.displayTitle.trim() : parsed.id;
+        badge = 'conversation';
+      } else {
+        const meta = catalog.metadata.get(parsed.id);
+        if (!meta) continue;
+        title = meta.label || parsed.id;
+        badge = title;
+      }
+      const items = [];
+      for (let j = 0; j < layout.children.length; j += 1) {
+        const child = layout.children[j];
+        if (child.kind === 'panel') {
+          const meta = catalog.metadata.get(child.panelId);
+          if (!meta) continue;
+          const label = meta.label || child.panelId;
+          items.push({
+            id: child.id, tabId: child.id, kind: 'panel', label: label, running: false,
+            preview: { kind: 'panel', label: label },
+          });
+          continue;
+        }
+        if (!nativeHost || !nativeHost.has(child.id)) continue;
+        let preview;
+        try { preview = nativeHost.preview(child.id); } catch (error) { preview = undefined; }
+        if (!preview) continue;
+        if (preview.kind === 'terminal') {
+          items.push({
+            id: child.id, tabId: child.id, kind: 'terminal', label: preview.title || '', running: preview.running === true,
+            preview: {
+              kind: 'terminal', title: preview.title || '', cwd: preview.cwd || '', running: preview.running === true,
+              lines: terminalPreviewLines(preview.lines || '', { maxLines: 6, maxCols: 120 }),
+            },
+          });
+        } else {
+          items.push({
+            id: child.id, tabId: child.id, kind: 'browser', label: preview.title || '', running: preview.running === true,
+            preview: {
+              kind: 'browser', title: preview.title || '', url: preview.url || '', running: preview.running === true,
+              loading: preview.loading === true, issue: preview.issue || '',
+            },
+          });
+        }
+      }
+      if (items.length === 0) continue;
+      contexts.push({
+        key: key, kind: parsed.kind, id: parsed.id, title: title, badge: badge,
+        active: state.activeContextKey === key, lastSeen: layout.seen || 0, items: items,
+      });
+    }
+    return contexts;
+  }
+
+  function getOverviewSnapshot() {
+    if (!overviewDirty && overviewSnapshot) return overviewSnapshot;
+    overviewRevision += 1;
+    overviewSnapshot = Object.freeze({
+      revision: overviewRevision,
+      open: overviewOpen,
+      activeContextKey: state.activeContextKey,
+      contexts: Object.freeze(buildOverviewContexts()),
+    });
+    overviewDirty = false;
+    return overviewSnapshot;
+  }
+
+  function subscribeOverview(listener) {
+    if (typeof listener !== 'function') return function () {};
+    overviewListeners.add(listener);
+    return function () { overviewListeners.delete(listener); };
+  }
+
+  function openOverview() {
+    if (!started || stopped || overviewOpen) return overviewOpen;
+    overviewOpen = true;
+    emit();
+    return true;
+  }
+
+  function closeOverview() {
+    if (!overviewOpen) return false;
+    overviewOpen = false;
+    emit();
+    return true;
+  }
+
+  /** Explicit jump from the temporary overview: choose the tab and its context without touching others. */
+  function jumpToOverviewItem(contextKey, tabId) {
+    if (!started || stopped) return false;
+    const parsed = parseContextKey(contextKey);
+    if (!parsed || typeof tabId !== 'string' || tabId === BASE_TAB) return false;
+    if (!Object.prototype.hasOwnProperty.call(state.contexts, contextKey)) return false;
+    const layout = getLayout(state, contextKey);
+    if (!layout.children.some(function (child) { return child.id === tabId; })) return false;
+    if (isNativeTabId(tabId) && !(nativeHost && nativeHost.has(tabId))) return false;
+    const before = state;
+    let next = ensureContext(state, contextKey);
+    next = setActiveTab(next, contextKey, tabId);
+    next = setActiveContextKey(next, contextKey);
+    state = next;
+    persist(); emit();
+    if (!showTarget(contextKey, tabId)) {
+      state = before; persist(); emit();
+      return false;
+    }
+    return true;
+  }
   function syncCatalogChange() {
     if (stopped) return;
     if (restoreCandidate) tryRestoreCandidate();
@@ -884,6 +1044,8 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     if (leftTimer) { clearTimeout(leftTimer); leftTimer = 0; }
     if (graceTimer) { clearTimeout(graceTimer); graceTimer = 0; }
     if (highlightTimer) { clearTimeout(highlightTimer); highlightTimer = 0; }
+    if (overviewNotifyTimer) { clearTimeout(overviewNotifyTimer); overviewNotifyTimer = 0; }
+    overviewOpen = false; overviewListeners.clear(); overviewSnapshot = null; overviewDirty = true;
     clearLogicalSidebarMarkers();
     restoreCandidate = null;
     const current = cleanups; cleanups = [];
@@ -905,6 +1067,8 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     activateContext: activateContextFromLeft,
     chooseTab: chooseTab, closeTab: closeTab, closeOtherTabs: closeOtherTabs, closeRightTabs: closeRightTabs,
     reorderTab: reorderTab, reopenClosedTab: reopenClosedTab, hasClosedTab: hasClosedTab,
-    openPanelChild: openPanelChild, openNativeAction: openNativeAction, loadNativeShells: loadNativeShells
+    openPanelChild: openPanelChild, openNativeAction: openNativeAction, loadNativeShells: loadNativeShells,
+    openOverview: openOverview, closeOverview: closeOverview, isOverviewOpen: function () { return overviewOpen; },
+    subscribeOverview: subscribeOverview, getOverviewSnapshot: getOverviewSnapshot, jumpToOverviewItem: jumpToOverviewItem
   };
 }

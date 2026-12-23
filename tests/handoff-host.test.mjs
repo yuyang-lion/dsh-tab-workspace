@@ -24,7 +24,7 @@ function setup(initialTitle, refresh) {
     effect(fn) { return fn() },
     logger: { warn() {} },
   }
-  apply(ctx)
+  apply(ctx, { ledger: { forSession() { return { handoffs: [], returns: [] }; } } })
   return { state, session, route }
 }
 
@@ -45,7 +45,7 @@ async function call(route, { method = 'POST', headers = ACTION_HEADERS, body = {
 
 test('host companion injects services and registers the title refresh route', () => {
   const { route } = setup(undefined, async () => ({ title: 'unused', source: { kind: 'provider' } }))
-  assert.deepEqual(inject, ['webServer', 'sessionTitle', 'sessions'])
+  assert.deepEqual(inject, ['webServer', 'sessionTitle', 'sessions', 'sessionController'])
   assert.equal(route.kind, 'exact')
   assert.equal(route.path, '/api/dsh-tab-workspace/handoff-title-refresh')
   assert.equal(route.auth, 'required')

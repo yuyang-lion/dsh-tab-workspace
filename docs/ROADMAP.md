@@ -2,7 +2,14 @@
 
 This roadmap is directional, not a promise of dates. Priorities change with beta feedback.
 
-## 0.4.x — context-scoped tabs, agent handoff, upgrade resilience (development candidate, not released)
+## 0.5.x — workbench overview and handoff return (development candidate, not released)
+
+- **2026-12-23:** implemented the Figma 09 proposal as two independent lines: a read-only cross-context workbench overview with grouping, type filters, search, running hints, live previews and explicit jumps; and handoff return with a persistent recipient source bar, editable summary with optional references, an attributed card appended to the original session, and explicit Keep / Let the original agent continue follow-up.
+- **Tentative decisions kept visible:** delivery never starts the original agent by itself; the overview defaults to most-recently-used order with running only as a badge; this version allows one return per handoff link. Whether delivery should optionally auto-continue, another default sort, and multiple returns per handoff chain remain product questions. See [OVERVIEW-AND-RELAY.md](./v0.5/OVERVIEW-AND-RELAY.md).
+- **Status:** 102 automated tests and repository checks pass; the real isolated DSH Web 0.3.0-rc.4 run verified the overview. Full live return E2E, final-build terminal preview replay and accessibility/perf smoke remain release gates. Nothing in this line is published; npm `latest` is still 0.3.0.
+
+## 0.4.x — context-scoped tabs, agent handoff, upgrade resilience (included in the v0.5 candidate line, not released)
+
 
 - **2026-12-21 planning draft** — the user rejected global accumulation: each left-sidebar menu or conversation is its own context. The middle top strip shows only that context's root, its own `+` children and the `+`; switching away hides but keeps them, switching back restores the whole layout (Orca-style, without splits). Start with the [v0.4 document set](./v0.4/README.md), final [Figma 06](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=16-189) and [PRD](./v0.4/PRD.md) / [SPEC](./v0.4/SPEC.md).
 - **Final prototype details**: the conversation context keeps DSH's native title row, PTC, tools and secondary navigation below; the only added control is `+` after PTC, and the duplicate 对话 secondary entry is removed. A Figma state for conversation contexts with added children still has to be drawn before UI implementation.

@@ -11,12 +11,13 @@
 
 DSH 原先一次只在主内容区显示一个全局面板。本插件在主内容区顶部加一条 36px 的标签栏：点击左侧多个全局菜单，每个菜单都会成为一个标签，可随时切回、关闭，也可以通过 **+** 选择新建。
 
-> **v0.4.0 开发候选版（2026-12-23）：** 当前分支实现的是**按左侧上下文分组的标签**：每个左侧菜单或会话拥有自己的根标签与 `+` 子标签，并使用 DSH 原生会话头部 action slot；原独立插件 **dsh-agent-handoff** 的“交给其他智能体”流程也已合并进来。代码已提交到源码仓库，但**未发布到 npm**；npm **0.3.0** 仍是 `latest`，下文旧功能描述对应已发布的全局标签行为。范围、本地证据与未完成门槛见 [v0.4 实现记录](docs/v0.4/IMPLEMENTATION-NOTES.md)。
+> **v0.5.0 开发候选版（2026-12-23）：** 在当前未发布分支上实现了 Figma 09 的**工作台总览**（跨上下文的只读临时导航层：分组、类型筛选、搜索、运行中提示、实时快照与键盘跳转）与**接力回传**（接手会话的持久来源条、可编辑摘要与附带项、确认后向原会话追加带来源的摘要卡片；送达不自动启动原智能体，只有点击「让原智能体继续」才发起 follow-up）。v0.4 的上下文标签和交接流程仍包含在此候选线中。尚未发布到 npm（`latest` 仍为 0.3.0）；范围、证据与待确认问题见 [v0.5 说明](docs/v0.5/OVERVIEW-AND-RELAY.md)。
 
 ## 当前状态
 
 - **v0.3.0 公开预览版**（2026 年 12 月）：为「对话」标签增加运行中指示。
-- **v0.4.0 开发候选版**（2026 年 12 月）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。**74/74** 自动化测试通过。源码版本已升至 `0.4.0`（候选，尚未发布；npm `latest` 仍为 `0.3.0`），部分 Desktop 与升级矩阵验证仍待完成。
+- **v0.5.0 开发候选版**（2026 年 12 月）：新增跨上下文总览与接力回传（09A–09E）；同一条未发布线包含 v0.4 上下文标签、合并且带标题重试的交接流程。**102/102** 自动化测试通过，`npm run verify` 通过；隔离 DSH Web 0.3.0-rc.4 实机验证了总览，回传 UI 与回传 E2E 的剩余实机项见 [v0.5 说明](docs/v0.5/OVERVIEW-AND-RELAY.md)。源码版本为 `0.5.0`（候选，尚未发布；npm `latest` 仍为 `0.3.0`）。
+- **v0.4.0 上下文标签与交接**（已并入 v0.5 候选线）：每个左侧菜单或会话拥有独立的标签栏；`+` 添加限定于当前上下文的终端、浏览器或面板子标签，会话头部新增原生 `+` 入口（通过 portal 显示）。原独立插件 **dsh-agent-handoff** 已并入本包：标题栏交接入口、模型/推理强度选择器、最新状态/完整记录与新建会话流程均已包含。原 v0.4 基线通过 74 项测试。
 - 已在 macOS 桌面版 DSH **0.3.0-rc.4** 验证核心 0.1 基线；真实的 0.2 指针/持久化冒烟（拖拽、右键、重开、刷新）在 macOS 的 DSH Web 0.3.0-rc.4（Chromium）上针对 npm **0.2.1** 完成；**0.2.2** 通过自动化门禁及全新 profile 的按包名安装。**0.3.0** 通过自动化门禁（49 项测试），已作为 npm `latest` 发布并带 SLSA provenance，也在全新隔离的 DSH Web profile 中按精确版本安装并在 Chromium 中加载了标签栏。运行状态切换由构建后的真实 bundle 在 jsdom 中模拟 DSH 活动服务验证；真实进行中/完成回合的视觉冒烟及原生 Desktop 复验仍待完成。Windows、Linux 与其他浏览器尚未测试，见 [兼容性说明](docs/COMPATIBILITY.md)。
 - 正式包 `dsh-tab-workspace` 已发布到 npm（当前 `latest`：0.3.0）；也可按下面的 GitHub 源码方式安装。
 - 1.0 范围和路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
@@ -32,6 +33,17 @@ DSH 原先一次只在主内容区显示一个全局面板。本插件在主内�
 [打开经反馈修订的「+ 新建终端与浏览器」提案](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=4-3) · [打开「交给其他智能体」原型页 07](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=22-640)
 
 [![DSH 多标签工作区交互与状态设计稿](assets/figma-design-interaction-states.png)](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=1-3)
+
+### 工作台总览与接力回传（v0.5 / Figma 09）
+
+在 `+` 子标签与交接的基础上，本候选加入两条独立主线：
+
+- **工作台总览**：会话标题栏与全局面板标签栏的「工作台总览」入口、`Mod+Shift+K` 快捷键；按上下文分组展示终端/浏览器/面板子标签，支持全部/终端/浏览器/面板筛选、搜索、运行中提示、实时快照预览与 Enter 跳转。只读，不合并/迁移/改写标签归属。
+- **接力回传**：接手会话的来源条与「回传结果」；可编辑摘要，附带「关键结果 / 文件与提交 / 完整对话记录」引用；确认后原会话追加带来源的回传卡片，并显式选择「仅保留」或「让原智能体继续」。送达不会自动启动原智能体。
+
+[打开 Figma 09 提案页](https://www.figma.com/design/clFsOfKrhgsNBU7aQp55NC/DSH-Tab-Workspace?node-id=66-30) · [实现说明与待确认问题](docs/v0.5/OVERVIEW-AND-RELAY.md)
+
+仍待产品确认：回传送达后的默认动作（本版：等用户点击继续）、总览默认排序（本版：最近使用优先）、同一交接链多次回传（本版：每个 handoff 仅一次回传）。
 
 ### v0.4 上下文标签产品原型
 
@@ -186,7 +198,7 @@ npm run check     # 包与仓库就绪检查
 npm run verify    # build + test + check
 ```
 
-请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。v0.4 候选当前通过 **74 项自动化测试**（原 54 项 + 迁移的 18 项 handoff 测试 + 2 项合并后 handoff UI 集成测试），`npm run verify` 包含构建与仓库检查。交接细节见 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
+请编辑 [src/](src/)；[client.js](client.js) 是构建产物，不要手工修改。v0.5 候选当前通过 **102 项自动化测试**（包含 v0.4 上下文标签与交接，以及 v0.5 总览、ledger、回传路由与真实构建包 UI 测试），`npm run verify` 包含构建与仓库检查。细节见 [docs/v0.5/OVERVIEW-AND-RELAY.md](docs/v0.5/OVERVIEW-AND-RELAY.md) 与 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 
 ## 贡献、安全与许可证
 
