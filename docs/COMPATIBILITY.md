@@ -1,6 +1,6 @@
 # Compatibility
 
-Latest verification date: 2026-12-25 (DSH 0.4.0-alpha.1 compatibility fix + real handoff-return E2E on the unreleased v0.5.0 line).
+Latest verification date: 2026-12-25 (DSH 0.4.0-alpha.1 compatibility fix + real handoff-return E2E in released v0.5.0).
 
 > **DSH 0.4.0-alpha.1 compatibility (2026-12-24):** `engines.dsh` is now `^0.4.0-alpha.1`. The Client inject and guarded service lookup use the new `uiSession:sessionStatus` service key (property access stays `ctx.uiSession.sessionStatus`). `npm run verify` passes **102/102** and the rebuilt bundle ran in an isolated 0.4.0-alpha.1 Web profile: Plugins strip, terminal execution, per-context switch restore, workbench overview, and an explicitly enabled Browser tab loading `https://example.com`. The Desktop host is active and shows the sidebar, overview and handoff entries. Handoff Latest/Full turns, real-account webviews and Desktop native tabs were not re-run; see [VERIFICATION.md](VERIFICATION.md).
 >

@@ -2,9 +2,9 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases use [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — v0.5.0 candidate (not yet published; npm latest is 0.3.0)
+## [0.5.0] — 2026-12-25
 
-The source package version is `0.5.0`. The v0.4 context-tabs and merged-handoff work described below is part of this unreleased line; nothing in this entry has been published or tagged.
+Released to npm as `dsh-tab-workspace@0.5.0` (now `latest`) via GitHub Actions Trusted Publishing, with GitHub Release `v0.5.0`. The v0.4 context-tabs and merged-handoff work described below is included in this release.
 
 ### Fixed
 
