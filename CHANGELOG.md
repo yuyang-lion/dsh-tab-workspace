@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases use [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- **Post-release DSH compatibility verification (2026-12-25, no product code changes):** after the previously missing `@anthropic-ai/sdk@0.129.0` returned to the registry, v0.5.1 was exercised again on real DSH Web **0.3.0-rc.4** and **0.4.0-alpha.1** in fresh disposable profiles, using an isolated local OpenAI-compatible mock model provider instead of user credentials. DSH 0.3 passed plugin load, terminal/panel tabs, R1 overview, a live running indicator, Latest-state handoff, editable return delivery, reload/Keep/reload/Continue with one new source turn, and disabled 「已回传」 persistence. DSH 0.4 passed Full-record handoff with both source turns, return delivery/persistence with no auto-run, and a live running indicator. `npm test` remains 104/104. Scope limits, measurements and links are in [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
 ## [0.5.1] — 2026-12-25
 
 Released to npm as `dsh-tab-workspace@0.5.1` (`latest`) via GitHub Actions Trusted Publishing, with GitHub Release `v0.5.1`. Follow-up to 0.5.0 for dual DSH compatibility and dark-theme overview support.
