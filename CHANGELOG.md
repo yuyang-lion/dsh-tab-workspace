@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [0.5.1] — 2026-12-25
 
+Released to npm as `dsh-tab-workspace@0.5.1` (`latest`) via GitHub Actions Trusted Publishing, with GitHub Release `v0.5.1`. Follow-up to 0.5.0 for dual DSH compatibility and dark-theme overview support.
+
 ### Fixed
 
 - **DSH 0.3.0-rc.4 + 0.4.0-alpha.1 dual compatibility:** removed the version-specific `uiSession:sessionStatus` key from the required `inject` list. Both `uiSession:sessionStatus` and legacy `uiSession.sessionStatus` are now optional child injections; the runtime resolves the nested property and both guarded service keys, binds the provider when it arrives and refreshes running state. `engines.dsh` again accepts `^0.3.0-rc.4 || ^0.4.0-alpha.1`. Unit coverage simulates both service names and late provider arrival; 104/104 tests pass. The 0.4.0-alpha.1 live smoke confirmed the plugin loads without the required status key and that the local update exposes the status refresh path. A full 0.3.0-rc.4 live run was attempted but its dependency tree could not be installed in this environment (`@anthropic-ai/sdk@0.129.0` unavailable from the registry); the legacy path remains unit-verified, not live-verified on 0.3.
