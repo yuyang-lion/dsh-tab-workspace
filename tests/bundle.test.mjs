@@ -10,7 +10,8 @@ test('built client registers a module-table factory under the public package nam
   const definition = loadBundle(); assert.equal(definition.id, 'dsh-tab-workspace'); assert.equal(typeof definition.factory, 'function');
   const plugin = definition.factory(function (id) { if (id === 'react') return minimalReact(); if (id === 'react-dom') return { createPortal(node) { return node; } }; throw new Error('unexpected external import: ' + id); });
   assert.equal(typeof plugin.apply, 'function');
-  assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession:sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories', 'uiConversation']);
+  assert.deepEqual(plugin.inject, ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories', 'uiConversation']);
+  assert.equal(plugin.inject.includes('uiSession:sessionStatus') || plugin.inject.includes('uiSession.sessionStatus'), false, 'both version-specific session-status names are optional, never required');
 });
 
 test('apply registers the overlay and the native conversation header action group using one runtime', () => {

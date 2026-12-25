@@ -561,6 +561,7 @@ test('workbench overview is read-only, filters and searches tabs, previews live 
   await h.settle();
   const panel = document.querySelector('.tvo-panel'); assert.ok(panel, 'overview dialog opens explicitly');
   assert.equal(panel.querySelector('#tvo-title').textContent, '工作台总览');
+  assert.match(panel.parentElement.querySelector('style').textContent, /body\[data-ds-dark-theme\] \.tvo-panel/, 'R1 overview has a DSH dark-theme palette');
   assert.equal(document.activeElement, panel, 'the R1 default state opens without the search focus ring');
   assert.match(panel.querySelector('.tvo-searchKbd').textContent, /^(⌘|Ctrl) K$/, 'the in-dialog focus hint matches the click-or-shortcut search behavior');
   assert.equal(panel.querySelector('.tvo-close').textContent.trim(), '×');

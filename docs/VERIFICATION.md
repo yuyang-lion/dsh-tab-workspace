@@ -9,7 +9,13 @@ npm ci
 npm run verify
 ```
 
-`verify` builds `client.js`, then runs `node --test` and `scripts/check.mjs` (metadata, files, forbidden local paths). The current candidate has **102 tests** (see the v0.5 section below); CI repeats `verify` on Node 20/22/24 and checks that `client.js` matches a fresh build.
+`verify` builds `client.js`, then runs `node --test` and `scripts/check.mjs` (metadata, files, forbidden local paths). The current candidate has **104 tests** (see the v0.5 sections below); CI repeats `verify` on Node 20/22/24 and checks that `client.js` matches a fresh build.
+
+### v0.5.1 — dual DSH compatibility + dark-theme overview (2026-12-25)
+
+- `npm run verify` passes **104/104** tests (104 tests total; original 102 plus one legacy dotted-service running-state test and one late-provider refresh test) and repository checks. Bundle tests assert neither session-status key is required in `inject`; the controller resolves the nested status property and both `uiSession:sessionStatus` / `uiSession.sessionStatus` guarded keys. The R1 overview now has tokenized light colors and a `body[data-ds-dark-theme]` dark palette; a view test locks the dark selector into the built bundle.
+- **Isolated DSH 0.4.0-alpha.1 Web smoke (2026-12-25, temp DSH_HOME + smoke profile + linked local package + CDP Chromium):** after removing the version-specific required service inject, the bundle still mounted; the plugin context showed `.dsh-tabw-bar`, `+` and the workbench overview button. Opening the overview and setting `document.body[data-ds-dark-theme]` produced the warm dark palette; key foreground/background contrasts measured 8.0:1–15.0:1 (panel ink 14.5:1, selected row 10.6:1, blue text 8.0:1, primary button 12.8:1). Removing the attribute restored the 10A/10B light background `#FFFDF9`. Screenshot: [overview-dark-live.png](assets/v05/overview-dark-live.png). The live 0.4 page confirmed plugin load with the new optional status binding; direct refresh binding is covered by unit tests.
+- **DSH 0.3.0-rc.4 live smoke was not completed:** installing `@deepseek-ai/dsh@0.3.0-rc.4` in a temp prefix failed because its dependency `@anthropic-ai/sdk@0.129.0` is not available from the registry (`ETARGET`). The legacy dotted key path is covered by controller and bundle tests; full 0.3 real-UI verification remains open.
 
 ### DSH 0.4.0-alpha.1 compatibility fix — 2026-12-24 (included in released v0.5.0)
 

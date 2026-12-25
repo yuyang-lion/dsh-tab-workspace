@@ -301,6 +301,41 @@ test('running indicator is derived only for the current conversation root and fo
   rt.stop();
 });
 
+test('legacy DSH 0.3 dotted sessionStatus service still drives running state when the 0.4 service is absent', () => {
+  const fake = createFakeContext();
+  const originalGet = fake.ctx.get.bind(fake.ctx);
+  fake.ctx.get = function (name) {
+    if (name === 'uiSession:sessionStatus') return undefined;
+    if (name === 'uiSession.sessionStatus') return fake.statusObs;
+    return originalGet(name);
+  };
+  delete fake.ctx.uiSession.sessionStatus;
+  const rt = createRuntime(fake);
+  assert.equal(rt.isTabRunning(BASE_TAB), false);
+  fake.setRunning('s1', true); assert.equal(rt.isTabRunning(BASE_TAB), true);
+  fake.setRunning('s1', false); assert.equal(rt.isTabRunning(BASE_TAB), false);
+  rt.stop();
+});
+
+test('a late-arriving session-status provider refreshes running state after optional injection', () => {
+  const fake = createFakeContext();
+  const originalGet = fake.ctx.get.bind(fake.ctx);
+  let available = false;
+  fake.ctx.get = function (name) { if (name === 'uiSession:sessionStatus') return available ? fake.statusObs : undefined; return originalGet(name); };
+  delete fake.ctx.uiSession.sessionStatus;
+  const rt = createRuntime(fake);
+  assert.equal(rt.isTabRunning(BASE_TAB), false);
+  let emitted = 0; const off = rt.subscribe(function () { emitted += 1; });
+  fake.setRunning('s1', true);
+  assert.equal(rt.isTabRunning(BASE_TAB), false, 'no provider is bound before registration');
+  available = true; fake.ctx.uiSession.sessionStatus = fake.statusObs;
+  assert.equal(rt.refreshSessionStatusSource(), true);
+  assert.ok(emitted >= 1, 'late provider refresh emits a state update');
+  assert.equal(rt.isTabRunning(BASE_TAB), true);
+  fake.setRunning('s1', false); assert.equal(rt.isTabRunning(BASE_TAB), false);
+  off(); rt.stop();
+});
+
 test('stop releases listeners, dynamic slots and native terminals; calls after stop are inert', () => {
   const fake = createFakeContext(); const rt = createRuntime(fake);
   rt.leftNav('panel:plugins'); rt.openNativeAction('terminal'); const child = rt.getSnapshot().children[0].id;

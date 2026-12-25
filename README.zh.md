@@ -157,13 +157,13 @@ npm run build
 
 | 环境 | 状态 |
 |---|---|
-| macOS DSH 0.4.0-alpha.1（当前清单范围） | 2026-12-24 更新：`engines.dsh: ^0.4.0-alpha.1`，102/102 自动化测试通过。在隔离的 0.4.0-alpha.1 Web profile 中，终端命令执行、切换上下文后终端保留、工作台总览，以及按需开启后的浏览器标签加载 example.com 均已通过；桌面宿主中对应插件条为 active，并可见侧栏、工作台总览与交接入口。2026-12-25 在隔离 Web 中走通真实回传全流程（最新状态 → 仅保留 → 继续）；完整记录模式的 0.4 实机、真实账号桌面嵌入页与桌面原生标签未重跑；详情见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。 |
+| macOS DSH 0.4.0-alpha.1（已支持） | 2026-12-25（0.5.1）更新：`engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`，104/104 自动化测试通过。在隔离的 0.4.0-alpha.1 Web profile 中，终端命令执行、切换上下文后终端保留、工作台总览，以及按需开启后的浏览器标签加载 example.com 均已通过；桌面宿主中对应插件条为 active，并可见侧栏、工作台总览与交接入口。2026-12-25 在隔离 Web 中走通真实回传全流程（最新状态 → 仅保留 → 继续）；完整记录模式的 0.4 实机、真实账号桌面嵌入页与桌面原生标签未重跑；详情见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。 |
 | macOS 桌面版 DSH 0.3.0-rc.4（历史） | 已验证 0.1 核心基线：左侧菜单开标签、切换、关闭、+ 选择、重启恢复；0.2.2 与 0.3.0 自动化门禁通过（这两个版本未在原生 Desktop 重新手测） |
 | macOS DSH Web 0.3.0-rc.4（Chromium） | 已在 npm 0.2.1 验证：侧栏开标签、拖拽排序及刷新持久化、右键关闭、+ 重新打开；0.2.2 全新 profile 安装与界面加载通过；npm 0.3.0 在全新隔离 profile 中按精确版本安装（安装产物哈希与仓库构建一致），标签栏在 Chromium 中加载成功。运行状态切换用 jsdom 覆盖，尚未在真实进行中的回合里做视觉验收。未发布的当前工作树另做了 DSH Web 0.3.0-rc.4 Chromium 实测：在顶部中间标签栏 `+` → 新建终端会新增「终端」标签，在中间内容区显示可交互 zsh 并执行 `echo TABW_MAIN_OK` 成功；Shell 选单列出 zsh/bash，选择 bash 又新增一个中间「终端」标签并显示 bash 提示符，关闭同级后原终端仍可交互；`+` → 新建浏览器新增「浏览器」中间标签，原生工具栏位于中间区域，输入 https://example.com 成功加载；切组标签后原终端与已加载页面保持，关闭当前终端会选中相邻浏览器标签。刷新页面后仅恢复持久化标签（实测只剩「对话」，无幽灵标签）；右侧栏未打开 |
 | Windows/Linux 桌面版；其他 DSH Web 浏览器与系统 | 尚未测试 |
-| 其他 DSH 版本 | 未声明支持；当前 manifest 声明 `engines.dsh: ^0.4.0-alpha.1`（上方 0.3.0-rc.4 行为历史实测记录） |
+| 其他 DSH 版本 | 未声明支持；当前 manifest 声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`。0.3.0-rc.4 通过旧版可选服务路径做单测覆盖，最近一次 0.3 实机验证是 0.5.1 之前的版本。 |
 
-插件以当前服务键 `uiSession:sessionStatus` 注入状态服务、以 `ctx.uiSession.sessionStatus` 读取；其他 DSH 客户端扩展点包括 `shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`、`ctx.sessions.list`、`ctx.uiSession.sessionStatus`、`ctx.sidebarRight`、`ctx.sidebarRightTabs`、`ctx.shortcuts`、`ctx.uiWorkspace`、`ctx.modelDirectories`；终端 Shell 列表还读取可选的 `ctx.webTerminals`。交接还使用 DSH 的会话 Markdown 导出（`api/session.markdown`）与宿主服务（webServer、sessionTitle、sessions）。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。
+插件将状态服务改为可选注入，同时兼容 DSH 当前的 `uiSession:sessionStatus` 与旧版 `uiSession.sessionStatus`（也读取 `ctx.uiSession.sessionStatus`），因此 0.3.0-rc.4 与 0.4.0-alpha.1 都能激活；其他 DSH 客户端扩展点包括 `shell.overlay`、`ctx.slots`、`ctx.layout.panelInfo`、`ctx.layout.selectPanel`、`ctx.sessions.list`、`ctx.uiSession.sessionStatus`、`ctx.sidebarRight`、`ctx.sidebarRightTabs`、`ctx.shortcuts`、`ctx.uiWorkspace`、`ctx.modelDirectories`；终端 Shell 列表还读取可选的 `ctx.webTerminals`。交接还使用 DSH 的会话 Markdown 导出（`api/session.markdown`）与宿主服务（webServer、sessionTitle、sessions）。将来 DSH 若调整这些接口可能需要适配；升级前请按 [docs/VERIFICATION.md](docs/VERIFICATION.md) 做回归。
 
 2026-12-23，合并后的 bundle 在当前 DSH Desktop 0.3.0-rc.4 会话中热加载：标题栏只出现一个交接按钮；弹窗可打开并显示实时模型/推理强度与上下文选项，Esc 可关闭。随后在隔离的 DSH Web 0.3.0-rc.4 Chromium 中用合并 bundle 分别实跑 **最新状态** 与 **完整记录** 交接：两次都创建并打开了同一工作区的新会话、选择 `opencode-go/deepseek-v4.1-flash`、发送预期交接提示，并在 fallback 后得到 provider 摘要标题；原会话保持不变。完整证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md) 与 [docs/AGENT-HANDOFF.md](docs/AGENT-HANDOFF.md)。
 

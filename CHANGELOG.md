@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and releases use [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] — 2026-12-25
+
+### Fixed
+
+- **DSH 0.3.0-rc.4 + 0.4.0-alpha.1 dual compatibility:** removed the version-specific `uiSession:sessionStatus` key from the required `inject` list. Both `uiSession:sessionStatus` and legacy `uiSession.sessionStatus` are now optional child injections; the runtime resolves the nested property and both guarded service keys, binds the provider when it arrives and refreshes running state. `engines.dsh` again accepts `^0.3.0-rc.4 || ^0.4.0-alpha.1`. Unit coverage simulates both service names and late provider arrival; 104/104 tests pass. The 0.4.0-alpha.1 live smoke confirmed the plugin loads without the required status key and that the local update exposes the status refresh path. A full 0.3.0-rc.4 live run was attempted but its dependency tree could not be installed in this environment (`@anthropic-ai/sdk@0.129.0` unavailable from the registry); the legacy path remains unit-verified, not live-verified on 0.3.
+- **R1 overview dark theme:** the 680×525 dialog now uses named color tokens for its light palette and overrides them under DSH's `body[data-ds-dark-theme]`; the empty/selected/preview/primary button states are warm-dark with measured key text contrasts of 8:1–15:1. The light 10A/10B look is unchanged. Verified in the isolated DSH 0.4.0-alpha.1 Web page and screenshot `docs/assets/v05/overview-dark-live.png`.
+
 ## [0.5.0] — 2026-12-25
 
 Released to npm as `dsh-tab-workspace@0.5.0` (now `latest`) via GitHub Actions Trusted Publishing, with GitHub Release `v0.5.0`. The v0.4 context-tabs and merged-handoff work described below is included in this release.

@@ -196,10 +196,15 @@ function sessionTreeRunning(id, list, statuses) {
   try { return visit(id); } catch (error) { return false; }
 }
 
+function readSessionStatusSource(ctx) {
+  try { const nested = ctx && ctx.uiSession && ctx.uiSession.sessionStatus; if (nested) return nested; } catch (error) {}
+  return readService(ctx, 'uiSession:sessionStatus') || readService(ctx, 'uiSession.sessionStatus');
+}
+
 function readConversationRunning(ctx) {
   try {
     const sessions = readService(ctx, 'sessions');
-    const statusSource = readService(ctx, 'uiSession:sessionStatus');
+    const statusSource = readSessionStatusSource(ctx);
     if (!sessions || !statusSource || !sessions.list) return false;
     const list = typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : undefined;
     const statuses = typeof statusSource.getSnapshot === 'function' ? statusSource.getSnapshot() : undefined;
@@ -232,6 +237,8 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
   let nativeActions = readNativeActions(ctx);
   let nativeHost = null;
   let restoreCandidate = null;
+  let statusSource = null;
+  let stopStatusWatch = null;
   let cleanups = [];
   let graceTimer = 0;
   let highlightTimer = 0;
@@ -1009,6 +1016,21 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     emit();
   }
 
+  function bindSessionStatusSource() {
+    const next = readSessionStatusSource(ctx) || null;
+    if (next === statusSource) return;
+    if (typeof stopStatusWatch === 'function') { try { stopStatusWatch(); } catch (error) {} }
+    stopStatusWatch = null;
+    statusSource = next;
+    if (next) stopStatusWatch = listen(next, function () { if (started && !stopped) emit(); });
+  }
+
+  function refreshSessionStatusSource() {
+    bindSessionStatusSource();
+    if (started && !stopped) emit();
+    return statusSource !== null;
+  }
+
   function start() {
     if (started) return stop;
     started = true; stopped = false; startedAt = now();
@@ -1033,7 +1055,11 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     const offSidebar = listenKeyed(ctx.slots, 'sidebar.panellist', syncCatalogChange);
     const offLocale = listen(ctx.locale, syncCatalogChange);
     const offSessions = listen(readService(ctx, 'sessions') && readService(ctx, 'sessions').list, sessionListChanged);
-    const offStatus = listen(readService(ctx, 'uiSession:sessionStatus'), function () { if (started && !stopped) emit(); });
+    bindSessionStatusSource();
+    const offStatus = function () {
+      if (typeof stopStatusWatch === 'function') { try { stopStatusWatch(); } catch (error) {} }
+      stopStatusWatch = null; statusSource = null;
+    };
     const offNativeTypes = listen(readService(ctx, 'sidebarRightTabs'), nativeActionsChanged);
     const shortcuts = readService(ctx, 'shortcuts');
     const offShortcuts = listen(shortcuts && shortcuts.catalog, nativeActionsChanged);
@@ -1064,6 +1090,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
 
   return {
     subscribe: subscribe, getSnapshot: getSnapshot, start: start, stop: stop,
+    refreshSessionStatusSource: refreshSessionStatusSource,
     getCatalog: getCatalog, isTabRunning: isTabRunning,
     leftNav: function (key) {
       if (leftTimer) { clearTimeout(leftTimer); leftTimer = 0; }

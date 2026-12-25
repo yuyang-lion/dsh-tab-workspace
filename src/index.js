@@ -11,7 +11,7 @@ import { TabWorkspaceSlot, ConversationHeaderActions } from './view.js';
 import { WorkbenchOverviewSlot } from './overview/Overview.jsx';
 import { apply as applyHandoffClient } from './handoff/client.jsx';
 
-export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession:sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories', 'uiConversation'];
+export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories', 'uiConversation'];
 
 /** @param {any} ctx */
 export function apply(ctx) {
@@ -22,6 +22,19 @@ export function apply(ctx) {
     return;
   }
   ctx.effect(function () { return runtime.start(); }, 'tab-workspace: context tracking');
+  try {
+    // DSH 0.4 renamed this optional provider from `uiSession.sessionStatus` to
+    // `uiSession:sessionStatus`. Do not put either key into the required inject
+    // list: both child fibers are optional and refresh the runtime when the
+    // matching provider becomes available.
+    if (typeof ctx.inject === 'function' && typeof runtime.refreshSessionStatusSource === 'function') {
+      for (const key of ['uiSession:sessionStatus', 'uiSession.sessionStatus']) {
+        ctx.inject([key], function () {
+          try { runtime.refreshSessionStatusSource(); } catch (error) {}
+        });
+      }
+    }
+  } catch (error) { try { console.warn('[dsh-tab-workspace] optional session-status injection unavailable', error); } catch (ignored) {} }
   try {
     ctx.slots.inject('shell.overlay', function () {
       return ctx.slots.register({
