@@ -11,7 +11,7 @@ import { TabWorkspaceSlot, ConversationHeaderActions } from './view.js';
 import { WorkbenchOverviewSlot } from './overview/Overview.jsx';
 import { apply as applyHandoffClient } from './handoff/client.jsx';
 
-export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories', 'uiConversation'];
+export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession:sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts', 'uiWorkspace', 'modelDirectories', 'uiConversation'];
 
 /** @param {any} ctx */
 export function apply(ctx) {

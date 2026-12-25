@@ -8,7 +8,7 @@ DSH Tab Workspace is a **client-only DSH Web UI plugin**. It contributes one ent
 
 | File | Responsibility |
 |---|---|
-| `src/index.js` | DSH plugin entry: declares `inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession.sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts']`, registers locale dictionaries, starts the runtime, contributes the overlay slot entry. |
+| `src/index.js` | DSH plugin entry: declares `inject = ['slots', 'locale', 'layout', 'sessions', 'uiSession', 'uiSession:sessionStatus', 'sidebarRight', 'sidebarRightTabs', 'shortcuts']`, registers locale dictionaries, starts the runtime, contributes the overlay slot entry. |
 | `src/native-tabs.js` | Unreleased main-area host for DSH's reused terminal/browser body components; dynamic main-slot registrations, native hook adapters, terminal retention and disposal. |
 | `src/controller.js` | Runtime state: mirrors `layout.panelInfo` into `{ tabs, active }`, persists changes, wires/unwires subscriptions, restores the active tab, prunes unregistered panels, builds the panel catalog, derives current-session/subagent activity for `isTabRunning(id)`, exposes effective DSH native terminal/browser actions and delegates opens/shell discovery. |
 | `src/state.js` | Pure, DOM-free helpers: normalization, storage parsing/serialization, open/close/prune/restore transitions, safe label resolution. |
@@ -124,7 +124,7 @@ All listeners and DOM changes live inside the slot component effect and are remo
 
 - Top-level `SlotBoundary` catches an unexpected validation/render error in the bar and renders nothing (DSH stays intact).
 - `IconBoundary` protects each icon supplied by another plugin; a broken icon becomes the generic panel glyph.
-- DSH service access is guarded against malformed or missing sources at runtime. The Client plugin declares its required providers (`slots`, `locale`, `layout`, `sessions`, `uiSession`, `uiSession.sessionStatus`, `sidebarRight`, `sidebarRightTabs`, `shortcuts`) in `inject`, so DSH activates it after those services exist; a nonstandard composition without the session-status provider does not load this UI plugin. `webTerminals` is optional for the Shell submenu; missing guides hide their row and missing key lists omit their hint. A missing native body entry, failed main-slot registration or terminal/browser render error fails closed (no tab or a localized fallback) without taking down the strip.
+- DSH service access is guarded against malformed or missing sources at runtime. The Client plugin declares its required providers (`slots`, `locale`, `layout`, `sessions`, `uiSession`, `uiSession:sessionStatus`, `sidebarRight`, `sidebarRightTabs`, `shortcuts`; the last status key is injected with `:` and read as `ctx.uiSession.sessionStatus`) in `inject`, so DSH activates it after those services exist; a nonstandard composition without the session-status provider does not load this UI plugin. `webTerminals` is optional for the Shell submenu; missing guides hide their row and missing key lists omit their hint. A missing native body entry, failed main-slot registration or terminal/browser render error fails closed (no tab or a localized fallback) without taking down the strip.
 - A throwing label thunk returns an empty string, falling back to the panel id.
 
 ## Deliberate boundaries

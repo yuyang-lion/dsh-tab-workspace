@@ -199,7 +199,7 @@ function sessionTreeRunning(id, list, statuses) {
 function readConversationRunning(ctx) {
   try {
     const sessions = readService(ctx, 'sessions');
-    const statusSource = readService(ctx, 'uiSession.sessionStatus');
+    const statusSource = readService(ctx, 'uiSession:sessionStatus');
     if (!sessions || !statusSource || !sessions.list) return false;
     const list = typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : undefined;
     const statuses = typeof statusSource.getSnapshot === 'function' ? statusSource.getSnapshot() : undefined;
@@ -1033,7 +1033,7 @@ export function createTabWorkspaceRuntime(ctx, options = {}) {
     const offSidebar = listenKeyed(ctx.slots, 'sidebar.panellist', syncCatalogChange);
     const offLocale = listen(ctx.locale, syncCatalogChange);
     const offSessions = listen(readService(ctx, 'sessions') && readService(ctx, 'sessions').list, sessionListChanged);
-    const offStatus = listen(readService(ctx, 'uiSession.sessionStatus'), function () { if (started && !stopped) emit(); });
+    const offStatus = listen(readService(ctx, 'uiSession:sessionStatus'), function () { if (started && !stopped) emit(); });
     const offNativeTypes = listen(readService(ctx, 'sidebarRightTabs'), nativeActionsChanged);
     const shortcuts = readService(ctx, 'shortcuts');
     const offShortcuts = listen(shortcuts && shortcuts.catalog, nativeActionsChanged);
