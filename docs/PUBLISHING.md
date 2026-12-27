@@ -80,7 +80,7 @@ Replace `publishTimestamp` with the actual Unix seconds from the npm release and
 
 ## 3. Community Plugin Market via awesome-dsh-plugin
 
-Submit only after the chosen release is on npm and installable. This submission uses **v0.3.0**, the current npm `latest`; 0.2.x was not submitted. The repository must be more than 24 hours old. The repository was created at `2026-12-19T12:04:39Z`, so PR #24823 was opened at about 15 hours of age. It crossed the 1-day threshold at `2026-12-20T12:04:39Z`; the gate says the age verdict should refresh through upstream's scheduled re-check without a new commit. Check the dated status below rather than assuming the verdict has refreshed.
+Submit only after the chosen release is on npm and installable. The submission was originally opened against **v0.3.0**; the current npm `latest` is **v0.5.2** (released 2026-12-27). The repository must be more than 24 hours old. The repository was created at `2026-12-19T12:04:39Z`, so PR #24823 was opened at about 15 hours of age. It crossed the 1-day threshold at `2026-12-20T12:04:39Z`; the gate says the age verdict should refresh through upstream's scheduled re-check without a new commit. Check the dated status below rather than assuming the verdict has refreshed.
 
 Open a PR adding exactly one file, `data/plugins/yuyang-lion__dsh-tab-workspace.yml`:
 
@@ -101,7 +101,14 @@ Notes:
 - Use the PR description to mention the DSH version tested and that the plugin is client-only / no network.
 - After merge, dshmarket and its Discover index usually pick up the catalogue within a day. Verify by searching the market in a clean DSH profile and installing from it.
 
-### Submission status — checked 2026-12-21
+### Submission status — checked 2026-12-27
+
+- [awesome-dsh-plugin PR #24823](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823) remains **OPEN**, `mergedAt: null`, head `3e4c0cd011a6dfcc328801202d9a07ea00d8ad30`, with no labels and no reviews. It still adds only `data/plugins/yuyang-lion__dsh-tab-workspace.yml`; upstream `main` still returns 404 for that path, so the plugin is **submitted, not listed**.
+- Checks have not changed since 2026-12-20: `check` is **SUCCESS**; `Submission gate` is **FAILURE** on the stale repository-age rule ("0.7 days old (needs 1)"), which is no longer true. The automatic re-check has not refreshed it: latest scheduled `Re-check gated submissions` run [52069087192](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/actions/runs/52069087192) (2026-12-27 06:29Z) reported `re-queued 0 pull request(s) (20 blocked, 11 to re-validate, 95 stale-pass candidates)`. Its 20 blocking slots were filled by older PRs whose runs are past GitHub's 30-day re-run limit, so #24823 never reached that pass.
+- On 2026-12-27, v0.5.2 was released to GitHub and npm (`latest`). A [PR comment](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823#issuecomment-8117515586) was posted asking a maintainer to re-run `PR check` / `Submission gate`; no empty commit was pushed and the PR was not resubmitted. Remaining blockers: an upstream manual re-run/refresh of the stale gate verdict and maintainer review/merge.
+- Catalogue lookup on 2026-12-27: `https://dshmarket.com/index.json` returned HTTP 200 with zero matches for `dsh-tab-workspace` or `yuyang-lion`, and the upstream `main` entry path is still 404. The installed DSH was `0.4.0-rc.1`; its bundled `docs/user/guide/plugin-market.zh.md` still says DSH ships no built-in index sources, so this awesome-list PR remains the route to dshmarket/Discover.
+
+### Submission status — checked 2026-12-21 (historical)
 
 - Opened [awesome-dsh-plugin PR #24823](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823) from the `yuyang-lion/awesome-dsh-plugin` fork, branch `add-yuyang-lion-dsh-tab-workspace` (head commit `3e4c0cd011a6dfcc328801202d9a07ea00d8ad30`, unchanged). At the 2026-12-21 check it is **OPEN**, `mergedAt: null`, with no labels, no comments and no reviews. The diff still adds only `data/plugins/yuyang-lion__dsh-tab-workspace.yml` (+7 lines); that path is 404 on upstream `main` (GitHub contents API) and exists only on the PR branch.
 - Checks are unchanged since 2026-12-20: `check` **SUCCESS** at `04:05:36Z`; `Submission gate` **FAILURE** at `04:07:21Z`. The gate output is only the repository-age rule: "repository is 0.7 days old (needs 1)"; it says the check re-runs by itself and should clear, with "No need to resubmit, push, or close and reopen; the age bar is the only thing failing here." The repository crossed the 1-day threshold at `2026-12-20T12:04:39Z`, so age is no longer an obstacle, but our check-run has not been refreshed.

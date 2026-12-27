@@ -1,10 +1,27 @@
-# 下一会话交接 — DSH Tab Workspace v0.5.1（接手后更新）
+# 下一会话交接 — DSH Tab Workspace v0.5.2（2026-12-27 更新）
+
+更新时间：2026-12-27 18:05 +08:00
+
+仓库：`/Volumes/ORICO/dsh/tab-workspace`
+
+当前发布版本：`0.5.2`（npm `latest` 与 GitHub Release `v0.5.2`，tag 与提交 `afd42c4`；仅文档维护版本，运行时产品代码与 0.5.1 相同）。
+
+## 2026-12-27 更新：v0.5.2 发布与插件中心跟进
+
+- **发布前一致性**：本地 `main` 干净且与 `origin/main` 同为 `0791814`；v0.5.1 的 GitHub Release 与 npm 包 SHA-512 相同，`main` 仅比 `v0.5.1` 标签（`5c352be`）多 3 个纯文档提交。
+- **v0.5.2 发布**：提交 `afd42c4`（`chore(release): v0.5.2`）更新 `package.json`/`package-lock.json`、`client.js` 版本头、`CHANGELOG.md` 与 README 的 latest/发布说明；`npm run verify` 通过（104/104 测试 + 发布检查）。Release 工作流 [52091442807](https://github.com/yuyang-lion/dsh-tab-workspace/actions/runs/52091442807) 成功；GitHub Release `v0.5.2` 为正式版（非草稿、非预发布、Latest），npm `latest=0.5.2`、`gitHead=afd42c4`，带 SLSA provenance。Release 附件与 npm tarball 字节完全一致（SHA-512 `4228975e394862f0…`）；本地打包内容一致（gzip 哈希因时间戳不同）。
+- **插件中心**：[awesome-dsh-plugin PR #24823](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823) 仍为 OPEN，无 review、无标签。`check` 通过，`Submission gate` 仍是 2026-12-20 的旧失败（仓库 0.7 天，现早已满 1 天）。上游 2026-12-27 的重检运行 [52069087192](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/actions/runs/52069087192) 重跑 0 个 PR：20 个阻塞名额被更老的 PR 占满且这些 PR 超过 GitHub 30 天重跑期限，#24823 未被扫描到。已在本 PR 留言 [issuecomment-8117515586](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/24823#issuecomment-8117515586) 请维护者重跑 `PR check`/`Submission gate`；未推空提交、未重提。下一步等维护者刷新/合并，随后验证 dshmarket/Discover 收录。
+- **当前仓库状态**：本文件与 docs/PUBLISHING.md 的更新作为发布后文档提交推送到 `main`；不改变 npm 包内容。发布验证的剩余产品缺口沿用下面 2026-12-25 的历史记录。
+
+---
+
+## 2026-12-25 交接记录（历史快照）
 
 更新时间：2026-12-25 13:10 +08:00
 
 仓库：`/Volumes/ORICO/dsh/tab-workspace`
 
-当前发布版本：`0.5.1`（npm `latest` 与 GitHub Release `v0.5.1`，产品代码仍与 tag `5c352be` 一致；本次接手没有发布新版本）。
+当前发布版本（当时）：`0.5.1`（npm `latest` 与 GitHub Release `v0.5.1`，产品代码仍与 tag `5c352be` 一致；当时没有发布新版本）。
 
 ## 一句话接手
 
