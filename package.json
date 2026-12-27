@@ -1,6 +1,6 @@
 {
   "name": "dsh-tab-workspace",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Context-scoped tabs, agent handoff, cross-context workbench overview and return summaries for DeepSeek Harness (v0.5 local candidate).",
   "license": "MIT",
   "author": "yuyang-lion",
